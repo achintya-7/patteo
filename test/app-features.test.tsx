@@ -233,6 +233,12 @@ describe("slash commands", () => {
     expect(resolveSlash("/d", SLASH_COMMANDS)?.name).toBe("delete");
     expect(slashCompletion("/del", SLASH_COMMANDS)?.value).toBe("/delete");
   });
+
+  test("/agents resolves, including as a unique prefix", () => {
+    expect(resolveSlash("/agents", SLASH_COMMANDS)?.name).toBe("agents");
+    expect(resolveSlash("/a", SLASH_COMMANDS)?.name).toBe("agents");
+    expect(slashCompletion("/ag", SLASH_COMMANDS)?.value).toBe("/agents");
+  });
 });
 
 describe("composer focus keys", () => {
