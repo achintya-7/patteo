@@ -67,7 +67,7 @@ describe("the composer's / menu", () => {
       t.mockInput.pressArrow("up");
       await Bun.sleep(20);
       await t.renderOnce();
-      expect(t.captureCharFrame()).toContain("▌/settings");
+      expect(t.captureCharFrame()).toContain("▌/thinking");
 
       await t.mockInput.typeText("fork");
       await Bun.sleep(20);
