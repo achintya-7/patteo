@@ -137,6 +137,8 @@ export const COMMANDS: Command[] = [
   { id: "project.remove", title: "Remove a project…", group: "Workspace", keys: [],
     when: (c) => Object.keys(selection(c).host?.projects ?? {}).length > 0,
     run: (c) => c.ui.actions.openModal({ kind: "removeProject" }) },
+  { id: "terminal.toggle", title: "Toggle terminal", group: "Workspace", keys: ["f2"], inComposer: true,
+    when: (c) => !!selection(c).workspace || c.ui.getState().terminalOpen, run: (c) => c.ui.actions.toggleTerminal() },
   { id: "panel.toggle", title: "Toggle files & changes panel", group: "Workspace", keys: ["C"], when: (c) => !!selection(c).workspace,
     run: (c) => c.ui.actions.togglePanel() },
   { id: "panel.files", title: "Show files", group: "Workspace", keys: [], when: (c) => !!selection(c).workspace, run: (c) => c.ui.actions.openPanel("files") },
