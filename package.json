@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@getpaseo/client": "0.16.1",
+    "@getpaseo/protocol": "0.16.1",
     "@opentui/core": "0.9.7",
     "@opentui/react": "0.9.7",
     "beautiful-mermaid": "1.1.3",
