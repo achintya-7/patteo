@@ -2,6 +2,7 @@ import { createCliRenderer } from "@opentui/core";
 import { createRoot } from "@opentui/react";
 import { parseArgs } from "node:util";
 import { normalizeHostInput } from "./config/hosts";
+import { startHerdrReporter } from "./integrations/herdr";
 import { persistUiState } from "./stores/persist";
 import { AppRoot, createAppState } from "./app-root";
 import pkg from "../package.json";
@@ -45,10 +46,12 @@ const state = createAppState({
 });
 state.runtimes.start(extraHost?.id);
 const stopPersist = persistUiState(state.ui);
+const stopHerdr = startHerdrReporter(state.store);
 
 const renderer = await createCliRenderer({ exitOnCtrlC: false, backgroundColor: "transparent" });
 renderer.on("destroy", () => {
   stopPersist();
+  stopHerdr?.();
   state.settings.actions.flush();
   void state.runtimes.disposeAll().finally(() => process.exit(0));
 });
