@@ -8,7 +8,7 @@ import { createSettingsStore } from "../src/stores/settings";
 import { createUiStore } from "../src/stores/ui";
 import { App } from "../src/ui/App";
 import { menuPlacement } from "../src/ui/sidebar/ContextMenu";
-import { archiveBody, menuAgentTarget, menuItems, projectWorkspace } from "../src/ui/sidebar/menu-model";
+import { menuAgentTarget, menuItems, projectWorkspace } from "../src/ui/sidebar/menu-model";
 
 const ws = (id: string, extra: Record<string, unknown> = {}) =>
   ({ id, projectId: "p", projectDisplayName: "proj", name: id, title: id, status: "done", workspaceKind: "local_checkout", workspaceDirectory: `/r/${id}`,
@@ -40,16 +40,9 @@ describe("sidebar menu model", () => {
 
   test("a project's menu folds it and starts agents in its most recent workspace", () => {
     expect(projectWorkspace(host(), "p")?.id).toBe("b");
-    expect(menuItems(host(), "h", { kind: "project", projectId: "p" }).map((i) => i.label)).toEqual(["New agent", "Collapse"]);
+    expect(menuItems(host(), "h", { kind: "project", projectId: "p" }).map((i) => i.label)).toEqual(["New agent", "Collapse", "Remove project…"]);
     expect(menuItems(host({ collapsed: { "h:p": true } }), "h", { kind: "project", projectId: "p" })[1]!.label).toBe("Expand");
     expect(menuAgentTarget(host(), "h", { kind: "project", projectId: "p" })).toEqual({ hostId: "h", workspaceId: "b", cwd: "/r/b", label: "b" });
-  });
-
-  test("the archive dialog says how many agents go with the workspace", () => {
-    const agents = { x: agent("x", "a", { status: "running" }), y: agent("y", "a"), z: agent("z", "a", { archivedAt: "2026-01-01" }), o: agent("o", "b") };
-    expect(archiveBody("a", agents, "a")).toBe('"a" and its 2 agents will be archived. 1 is still working.');
-    expect(archiveBody("b", agents, "b")).toBe('"b" and its 1 agent will be archived.');
-    expect(archiveBody("c", agents, "c")).toBe('"c" will be archived.');
   });
 
   test("the menu stays on screen", () => {
@@ -99,8 +92,8 @@ describe("sidebar menu in the app", () => {
       t.mockInput.pressEnter();
       await Bun.sleep(10);
       await t.renderOnce();
-      expect(s.ui.getState().modal).toMatchObject({ kind: "confirm", action: "workspace.archive", payload: "h:w1" });
-      expect(t.captureCharFrame()).toContain('"w1" and its 1 agent will be archived');
+      expect(s.ui.getState().modal).toMatchObject({ kind: "confirm", action: "workspace.archive", payload: { hostId: "h", workspaceId: "w1" } });
+      expect(t.captureCharFrame()).toContain("Archive “w1” and its agents");
       expect(s.archived).toEqual([]); // nothing happens until confirmed
 
       t.mockInput.pressKey("y");

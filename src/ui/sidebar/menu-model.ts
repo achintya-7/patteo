@@ -3,7 +3,7 @@ import type { PaseoAgent, PaseoProject, PaseoWorkspace } from "@getpaseo/client"
 import type { AgentTarget, SidebarMenuTarget } from "../../stores/ui";
 import { compareWorkspaces, workspaceLabel } from "./model";
 
-export type MenuAction = "open" | "newAgent" | "copyPath" | "archive" | "toggle";
+export type MenuAction = "open" | "newAgent" | "copyPath" | "archive" | "toggle" | "removeProject";
 
 export interface MenuItem {
   id: MenuAction;
@@ -50,6 +50,7 @@ export function menuItems(host: MenuHost, hostId: string, target: SidebarMenuTar
     return [
       { id: "newAgent", label: "New agent", disabled: !w },
       { id: "toggle", label: collapsed ? "Expand" : "Collapse", hint: "h l" },
+      { id: "removeProject", label: "Remove project…", danger: true },
     ];
   }
   return [
@@ -67,14 +68,4 @@ export function menuAgentTarget(host: Pick<MenuHost, "workspaces">, hostId: stri
   const cwd = workspaceDirectory(w);
   const label = (cwd ?? w.id).split("/").filter(Boolean).pop() ?? w.id;
   return { hostId, workspaceId: w.id, cwd: cwd ?? "", label };
-}
-
-/** The confirm dialog's text; an archive takes the workspace's agents with it. */
-export function archiveBody(label: string, agents: Record<string, PaseoAgent>, workspaceId: string, isWorktree = false): string {
-  const live = Object.values(agents).filter((a) => a.workspaceId === workspaceId && !a.archivedAt);
-  const running = live.filter((a) => a.status === "running").length;
-  const which = live.length === 0 ? "" : ` and its ${live.length} agent${live.length === 1 ? "" : "s"}`;
-  const warn = running ? ` ${running} ${running === 1 ? "is" : "are"} still working.` : "";
-  const tail = isWorktree ? " This is a git worktree: the daemon decides whether its checkout is removed." : "";
-  return `"${label}"${which} will be archived.${warn}${tail}`;
 }

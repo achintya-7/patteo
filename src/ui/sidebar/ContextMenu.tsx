@@ -6,7 +6,8 @@ import type { SidebarMenuTarget } from "../../stores/ui";
 import { useTheme } from "../../theme/theme";
 import { copyForUser } from "../../util/clipboard";
 import { padEnd, truncate } from "../text";
-import { archiveBody, menuAgentTarget, menuItems, menuTitle, menuWorkspace, type MenuAction, type MenuItem } from "./menu-model";
+import { confirmArchiveWorkspace, confirmRemoveProject } from "../../keyboard/commands";
+import { menuAgentTarget, menuItems, menuTitle, menuWorkspace, type MenuAction, type MenuItem } from "./menu-model";
 
 /** The menu opens at the click; keep it on screen. */
 export function menuPlacement(x: number, y: number, width: number, height: number, term: { width: number; height: number }) {
@@ -19,7 +20,7 @@ export function menuPlacement(x: number, y: number, width: number, height: numbe
 /** Right-click (or `m`) menu for a sidebar row: open, new agent, copy path, archive. */
 export function SidebarMenu({ hostId, target, x, y }: { hostId: string; target: SidebarMenuTarget; x: number; y: number }) {
   const t = useTheme();
-  const { ui } = useApp();
+  const { ui, store } = useApp();
   const term = useTerminalDimensions();
   const renderer = useRenderer();
   const host = useSession((s) => s.hosts[hostId]);
@@ -64,18 +65,12 @@ export function SidebarMenu({ hostId, target, x, y }: { hostId: string; target: 
         );
         return;
       }
-      case "archive": {
-        if (target.kind !== "workspace" || !w) return;
-        ui.actions.openModal({
-          kind: "confirm",
-          title: "Archive workspace?",
-          body: archiveBody(menuTitle(host, target), host.agents, w.id, w.workspaceKind === "worktree"),
-          confirmLabel: "Archive",
-          action: "workspace.archive",
-          payload: `${hostId}:${w.id}`,
-        });
+      case "archive":
+        if (w) confirmArchiveWorkspace({ ui, store }, hostId, w.id);
         return;
-      }
+      case "removeProject":
+        if (target.kind === "project") confirmRemoveProject({ ui, store }, hostId, target.projectId);
+        return;
     }
   };
 

@@ -290,10 +290,17 @@ export class HostRuntime {
     return this.api.agents.ref(agentId).archive();
   }
 
-  /** Archives a workspace together with the agents in it; the daemon then drops it from the list. */
   async archiveWorkspace(workspaceId: string) {
-    const res = await this.api.workspaces.archive(workspaceId);
-    if (res.error) throw new Error(res.error);
+    const result = await this.api.workspaces.ref(workspaceId).archive();
+    if (result.error) throw new Error(result.error);
+    this.store.actions.removeWorkspace(this.id, workspaceId);
+  }
+
+  async removeProject(projectId: string) {
+    const { removedWorkspaceIds } = await this.api.daemon.removeProject(projectId);
+    for (const id of removedWorkspaceIds) this.store.actions.removeWorkspace(this.id, id);
+    this.store.actions.removeProject(this.id, projectId);
+    return removedWorkspaceIds;
   }
 
   /** Deletes the agent for good (stopping it if it is running); archive is the undoable version. */

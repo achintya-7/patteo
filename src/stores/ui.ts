@@ -30,6 +30,8 @@ export type Modal =
   | { kind: "addHost" }
   | { kind: "editHost"; id: string; label: string }
   | { kind: "addFolder"; thenAgent?: boolean }
+  | { kind: "archiveWorkspace" }
+  | { kind: "removeProject" }
   | { kind: "settings"; section?: string }
   | { kind: "sidebarMenu"; hostId: string; target: SidebarMenuTarget; /** Screen cell the menu opens at. */ x: number; y: number }
   | { kind: "model" }
@@ -170,6 +172,13 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
       }),
     selectWorkspace: (hostId: string, workspaceId: string) =>
       set((s) => ({ selectedWorkspace: { ...s.selectedWorkspace, [hostId]: workspaceId }, pickerOpen: false })),
+    forgetWorkspace: (hostId: string, workspaceId: string) =>
+      set((s) => {
+        const { [tabsKey(hostId, workspaceId)]: _, ...tabs } = s.tabs;
+        if (s.selectedWorkspace[hostId] !== workspaceId) return { tabs };
+        const { [hostId]: _selected, ...selectedWorkspace } = s.selectedWorkspace;
+        return { tabs, selectedWorkspace };
+      }),
     /** Applies a pure tab transition to one workspace; no-op transitions don't notify. */
     updateTabs: (key: string, fn: (t: T.WorkspaceTabs) => T.WorkspaceTabs) =>
       set((s) => {
@@ -177,13 +186,6 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
         const next = fn(prev);
         if (next === prev) return s;
         return { tabs: { ...s.tabs, [key]: next } };
-      }),
-    /** Drops a workspace that no longer exists (archived): its selection and tabs. */
-    forgetWorkspace: (hostId: string, workspaceId: string) =>
-      set((s) => {
-        const { [tabsKey(hostId, workspaceId)]: _, ...tabs } = s.tabs;
-        const selectedWorkspace = s.selectedWorkspace[hostId] === workspaceId ? { ...s.selectedWorkspace, [hostId]: undefined } : s.selectedWorkspace;
-        return { tabs, selectedWorkspace };
       }),
     setPickerOpen: (pickerOpen: boolean) => set({ pickerOpen }),
   };
