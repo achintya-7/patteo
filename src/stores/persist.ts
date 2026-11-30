@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { CONFIG_DIR } from "../config/paths";
 import { log } from "../log";
+import { HISTORY_MAX } from "../ui/agent/history";
 import type { PersistedUi, UiStore } from "./ui";
 
 export const STATE_FILE = join(CONFIG_DIR, "state.json");
@@ -18,6 +19,7 @@ export function loadUiState(file = STATE_FILE): Partial<PersistedUi> {
         Object.entries(raw.tabs).filter(([, t]) => t && Array.isArray(t.tabs) && Array.isArray(t.mru)),
       );
     }
+    if (Array.isArray(raw.history)) out.history = raw.history.filter((h): h is string => typeof h === "string" && h.length > 0).slice(0, HISTORY_MAX);
     if (typeof raw.sidebarVisible === "boolean") out.sidebarVisible = raw.sidebarVisible;
     return out;
   } catch (err) {
@@ -31,7 +33,7 @@ export function persistUiState(ui: UiStore, file = STATE_FILE, delayMs = 400): (
   let timer: ReturnType<typeof setTimeout> | null = null;
   const pick = (): PersistedUi => {
     const s = ui.getState();
-    return { collapsed: s.collapsed, selectedWorkspace: s.selectedWorkspace, tabs: s.tabs, sidebarVisible: s.sidebarVisible };
+    return { collapsed: s.collapsed, selectedWorkspace: s.selectedWorkspace, tabs: s.tabs, sidebarVisible: s.sidebarVisible, history: s.history };
   };
   let last = JSON.stringify(pick());
   const write = () => {

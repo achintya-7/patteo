@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import * as T from "../ui/workspace/tabs-model";
+import { pushHistory } from "../ui/agent/history";
 
 /** Where a new agent should run: a workspace that may not be selected (or even loaded) yet. */
 export interface AgentTarget {
@@ -16,6 +17,9 @@ export type FocusArea = "sidebar" | "panel" | "main" | "composer";
 export type PanelTab = "files" | "changes" | "pr";
 export const PANEL_TABS: PanelTab[] = ["files", "changes", "pr"];
 
+/** What a sidebar row's context menu is about. */
+export type SidebarMenuTarget = { kind: "workspace"; workspaceId: string } | { kind: "project"; projectId: string };
+
 /** At most one modal is open; it owns all keyboard input while open. */
 export type Modal =
   | { kind: "palette" }
@@ -27,6 +31,7 @@ export type Modal =
   | { kind: "editHost"; id: string; label: string }
   | { kind: "addFolder"; thenAgent?: boolean }
   | { kind: "settings"; section?: string }
+  | { kind: "sidebarMenu"; hostId: string; target: SidebarMenuTarget; /** Screen cell the menu opens at. */ x: number; y: number }
   | { kind: "model" }
   | { kind: "mode" }
   | { kind: "confirm"; title: string; body: string; confirmLabel: string; action: string; payload?: unknown };
@@ -54,6 +59,8 @@ export interface UiState {
   toasts: Toast[];
   /** Unsent composer text per agent, so switching tabs keeps drafts. */
   drafts: Record<string, string>;
+  /** Prompts sent from the composer, newest first; Up in an empty box walks them. */
+  history: readonly string[];
   /** The Files / Changes / PR panel is showing. */
   panelOpen: boolean;
   panelTab: PanelTab;
@@ -70,7 +77,7 @@ export interface UiState {
 export const tabsKey = (hostId: string, workspaceId: string) => `${hostId}:${workspaceId}`;
 
 /** The subset of UI state saved to state.json. */
-export type PersistedUi = Pick<UiState, "collapsed" | "selectedWorkspace" | "tabs" | "sidebarVisible">;
+export type PersistedUi = Pick<UiState, "collapsed" | "selectedWorkspace" | "tabs" | "sidebarVisible" | "history">;
 
 let toastSeq = 0;
 
@@ -86,6 +93,7 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
     modal: null,
     toasts: [],
     drafts: {},
+    history: [],
     panelOpen: false,
     panelTab: "files",
     diffPath: null,
@@ -141,6 +149,11 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
         const { [agentKey]: _, ...rest } = s.drafts;
         return { drafts: text ? { ...rest, [agentKey]: text } : rest };
       }),
+    recordPrompt: (text: string) =>
+      set((s) => {
+        const history = pushHistory(s.history, text);
+        return history === s.history ? s : { history };
+      }),
     toggleSidebar: () =>
       set((s) => ({ sidebarVisible: !s.sidebarVisible, focus: s.sidebarVisible ? "main" : "sidebar" })),
     setCursor: (cursor: string | null) => set({ cursor }),
@@ -161,6 +174,13 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
         const next = fn(prev);
         if (next === prev) return s;
         return { tabs: { ...s.tabs, [key]: next } };
+      }),
+    /** Drops a workspace that no longer exists (archived): its selection and tabs. */
+    forgetWorkspace: (hostId: string, workspaceId: string) =>
+      set((s) => {
+        const { [tabsKey(hostId, workspaceId)]: _, ...tabs } = s.tabs;
+        const selectedWorkspace = s.selectedWorkspace[hostId] === workspaceId ? { ...s.selectedWorkspace, [hostId]: undefined } : s.selectedWorkspace;
+        return { tabs, selectedWorkspace };
       }),
     setPickerOpen: (pickerOpen: boolean) => set({ pickerOpen }),
   };

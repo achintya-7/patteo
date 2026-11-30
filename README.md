@@ -85,6 +85,8 @@ bun run build                  # single binary: dist/patteo
 | `?` | see all shortcuts |
 | `n` | start a new agent (provider, model, mode, first message) |
 | `i` | write to the agent (`Enter` sends, `Alt+Enter` adds a line, `Esc` leaves the box) |
+| `Up` | in an empty box, bring back an earlier prompt (`Up`/`Down` walk your history, which survives restarts) |
+| `m` or right-click | in the sidebar, a menu for the workspace: new agent, copy path, archive |
 | `C` | open the Files / Changes / PR panel |
 | `p` | answer an agent's question or review a permission request |
 

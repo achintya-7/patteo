@@ -1,6 +1,6 @@
 import { useKeyboard } from "@opentui/react";
 import { viewShouldIgnore } from "../../keyboard/dispatch";
-import { TextAttributes } from "@opentui/core";
+import { TextAttributes, type MouseEvent } from "@opentui/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useActiveHost, useApp, useUi } from "../../stores/context";
 import { useTheme } from "../../theme/theme";
@@ -10,6 +10,7 @@ import { workspaceStatusGlyph } from "../status";
 import { padEnd, truncate } from "../text";
 import { placeRows, scrollToShow, type PlacedRow } from "./layout";
 import { Shimmer, Skeleton, SpinnerSpan } from "../motion/Motion";
+import type { SidebarMenuTarget } from "../../stores/ui";
 
 export const SIDEBAR_MAX_WIDTH = 38;
 /** Up to 36 columns, but never more than ~40% of a narrow terminal. */
@@ -66,6 +67,17 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
     }
   };
 
+  const targetOf = (row: SidebarRow): SidebarMenuTarget =>
+    row.kind === "project" ? { kind: "project", projectId: row.projectId } : { kind: "workspace", workspaceId: row.workspaceId };
+  /** Opens the row's menu at a screen cell (the click, or just under the row for `m`). */
+  const openMenu = (row: SidebarRow, x: number, y: number) => {
+    const hostId = store.getState().activeHostId;
+    if (!hostId) return;
+    ui.actions.setFocus("sidebar");
+    ui.actions.setCursor(row.key);
+    ui.actions.openModal({ kind: "sidebarMenu", hostId, target: targetOf(row), x, y });
+  };
+
   useKeyboard((k) => {
     if (viewShouldIgnore(k)) return;
     if (ui.getState().focus !== "sidebar" || !store.getState().activeHostId) return;
@@ -90,6 +102,10 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
         return ui.actions.setCursor(rows[0]?.key ?? null);
       case "end":
         return ui.actions.setCursor(rows.at(-1)?.key ?? null);
+      case "m": {
+        const at = placed.find((p) => p.row.key === cursor);
+        return row && at && openMenu(row, 3, 3 + at.top - nextScroll + (at.gapBefore ? 1 : 0) + at.height);
+      }
       case "return":
       case "enter":
         return row && activate(row, true);
@@ -155,7 +171,9 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
             isCursor={p.row.key === cursor}
             isSelected={p.row.kind === "workspace" && p.row.workspaceId === selected}
             focused={focused}
-            onClick={() => {
+            onMouse={(e) => {
+              if (e.button === 2) return openMenu(p.row, e.x, e.y);
+              if (e.button !== 0) return;
               ui.actions.setFocus("sidebar");
               activate(p.row, false);
             }}
@@ -192,7 +210,7 @@ function Row(props: {
   isCursor: boolean;
   isSelected: boolean;
   focused: boolean;
-  onClick: () => void;
+  onMouse: (e: MouseEvent) => void;
 }) {
   const t = useTheme();
   const { width, isCursor, isSelected, focused } = props;
@@ -209,7 +227,7 @@ function Row(props: {
     return (
       <>
         {gap}
-        <box height={1} flexShrink={0} backgroundColor={bg} onMouseDown={props.onClick}>
+        <box height={1} flexShrink={0} backgroundColor={bg} onMouseDown={props.onMouse}>
           <text>
             <span fg={t.subtle}>{`${caret} `}</span>
             <span fg={empty ? t.subtle : t.muted} attributes={empty ? TextAttributes.NONE : TextAttributes.BOLD}>
@@ -233,7 +251,7 @@ function Row(props: {
   const warn = row.agents.permissions > 0 ? `⚠ ${row.agents.permissions} waiting` : "";
   const textWidth = Math.max(4, width - 4);
   return (
-    <box flexDirection="column" flexShrink={0} backgroundColor={bg} onMouseDown={props.onClick}>
+    <box flexDirection="column" flexShrink={0} backgroundColor={bg} onMouseDown={props.onMouse}>
       <text>
         <span fg={t.accent}>{bar}</span>
         <span>{" "}</span>

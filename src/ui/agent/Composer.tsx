@@ -6,6 +6,7 @@ import { useTheme } from "../../theme/theme";
 import { truncate } from "../text";
 import { resolveSlash, slashCompletion, slashMatches, slashQuery, visibleSlash, type SlashCommand } from "./slash";
 import { composerHeight, composerLineCount } from "./composer-size";
+import { browseHistory, shouldBrowse, type Browse } from "./history";
 
 /** Lets the global Ctrl+C know whether to clear the composer instead of quitting. */
 /** What the app (and the global key handler) can ask the open composer to do. */
@@ -33,12 +34,15 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
   const textWidth = Math.max(8, width - 6);
   const [lines, setLines] = useState(composerLineCount(initial, textWidth));
   const [sending, setSending] = useState(false);
+  /** Set while Up/Down walk the prompt history; `shown` is the entry on screen. Typing ends the walk. */
+  const walk = useRef<{ state: Browse; shown: string } | null>(null);
 
   // A restored draft sizes the layout immediately.
   useEffect(() => onHeight?.(composerHeight(lines, maxLines)), []);
 
   const sync = () => {
     const text = ref.current?.plainText ?? "";
+    if (walk.current && walk.current.shown !== text) walk.current = null;
     ui.actions.setDraft(draftKey, text);
     const n = composerLineCount(text, textWidth);
     if (n !== lines) {
@@ -81,6 +85,8 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
       return;
     }
     setSending(true);
+    ui.actions.recordPrompt(text);
+    walk.current = null;
     clear();
     try {
       await runtimes.get(hostId)!.send(agentId, text);
@@ -93,9 +99,25 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
     }
   };
 
+  /** Up in an empty box (or at the top of a recalled prompt) loads an earlier prompt; Down comes back. */
+  const recall = (k: { preventDefault: () => void }, dir: "older" | "newer") => {
+    const field = ref.current;
+    if (!field) return;
+    const text = field.plainText;
+    if (!shouldBrowse(dir, text, field.cursorOffset, walk.current !== null)) return;
+    const step = browseHistory(ui.getState().history, walk.current?.state ?? null, dir, text);
+    if (!step) return;
+    k.preventDefault();
+    walk.current = step.state ? { state: step.state, shown: step.text } : null;
+    field.setText(step.text);
+    field.cursorOffset = step.text.length;
+    sync();
+  };
+
   useKeyboard((k) => {
     if (!focused) return;
     if (k.name === "escape") return ui.actions.setFocus("main");
+    if ((k.name === "up" || k.name === "down") && !k.ctrl && !k.meta && !k.shift) return recall(k, k.name === "up" ? "older" : "newer");
     if (k.name !== "tab") return;
     // Tab belongs to the text you are writing: it completes a / command, or indents.
     k.preventDefault();
@@ -122,7 +144,7 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
   const mode = agent?.availableModes?.find((m) => m.id === agent.currentModeId)?.label ?? agent?.currentModeId ?? "";
   const model = agent?.model ?? agent?.provider ?? "";
   const hints = focused
-    ? `⏎ send · ⌥⏎ newline · tab indent · ${running ? "^X stop · " : ""}esc`
+    ? `⏎ send · ⌥⏎ newline · ↑ history · ${running ? "^X stop · " : ""}esc`
     : running
       ? "i write · ^X stop"
       : "i to write";

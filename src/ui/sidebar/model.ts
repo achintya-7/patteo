@@ -70,7 +70,7 @@ export function agentStatsByWorkspace(agents: Record<string, PaseoAgent>): Map<s
 
 const recency = (w: PaseoWorkspace) => Date.parse(w.activityAt ?? w.statusEnteredAt ?? w.createdAt ?? "") || 0;
 
-function compareWorkspaces(a: PaseoWorkspace, b: PaseoWorkspace): number {
+export function compareWorkspaces(a: PaseoWorkspace, b: PaseoWorkspace): number {
   const pa = a.pinnedAt ? 1 : 0;
   const pb = b.pinnedAt ? 1 : 0;
   if (pa !== pb) return pb - pa;

@@ -166,7 +166,9 @@ export const LOCAL_KEYS: { group: string; keys: string; title: string }[] = [
   { group: "Panel", keys: "⏎  h l  .  r", title: "Files: open · fold · dotfiles · refresh" },
   { group: "Panel", keys: "⏎  m", title: "Changes: open diff · what to compare" },
   { group: "Panel", keys: "o  ⏎", title: "PR: open in browser · create" },
+  { group: "Sidebar", keys: "m  right-click", title: "Menu: new agent · archive · copy path" },
   { group: "Composer", keys: "⏎  ⌥⏎ / ^J", title: "Send · new line" },
+  { group: "Composer", keys: "↑ ↓", title: "Earlier / later prompt (↑ in an empty box)" },
   { group: "Composer", keys: "Esc", title: "Leave the composer" },
 ];
 

@@ -285,6 +285,12 @@ export class HostRuntime {
     return this.api.agents.ref(agentId).archive();
   }
 
+  /** Archives a workspace together with the agents in it; the daemon then drops it from the list. */
+  async archiveWorkspace(workspaceId: string) {
+    const res = await this.api.workspaces.archive(workspaceId);
+    if (res.error) throw new Error(res.error);
+  }
+
   respondToPermission(agentId: string, requestId: string, response: AgentPermissionResponse) {
     return this.api.agents.ref(agentId).respondToPermission({ requestId, response });
   }

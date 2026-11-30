@@ -11,6 +11,7 @@ import { NewAgentModal } from "./modals/NewAgentModal";
 import { PermissionsModal } from "./modals/PermissionsModal";
 import { SettingsModal } from "./modals/SettingsModal";
 import { ConfirmModal, HelpModal, ModeModal, ModelModal, PaletteModal } from "./modals/simple";
+import { SidebarMenu } from "./sidebar/ContextMenu";
 import { Sidebar, sidebarWidth } from "./sidebar/Sidebar";
 import { StatusBar } from "./StatusBar";
 import { Toaster } from "./Toaster";
@@ -83,6 +84,8 @@ function ModalLayer() {
       return <AddFolderModal thenAgent={modal.thenAgent} />;
     case "settings":
       return <SettingsModal initialSection={modal.section} />;
+    case "sidebarMenu":
+      return <SidebarMenu hostId={modal.hostId} target={modal.target} x={modal.x} y={modal.y} />;
     case "mode":
       return <ModeModal />;
     case "model":
@@ -104,6 +107,12 @@ function useConfirmAction() {
         const ws = ui.getState().selectedWorkspace[hostId];
         if (ws) ui.actions.updateTabs(tabsKey(hostId, ws), (s) => closeTab(s, agentId));
         ui.actions.toast("Agent archived", "success");
+      } else if (modal.action === "workspace.archive") {
+        const [hostId, workspaceId] = String(modal.payload).split(":");
+        if (!hostId || !workspaceId) throw new Error("No workspace selected");
+        await runtimes.get(hostId)!.archiveWorkspace(workspaceId);
+        ui.actions.forgetWorkspace(hostId, workspaceId);
+        ui.actions.toast("Workspace archived", "success");
       } else if (modal.action === "host.remove") {
         await runtimes.removeHost(modal.payload as string);
         ui.actions.toast("Host removed", "success");
