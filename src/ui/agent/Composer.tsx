@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, useSession, useUi } from "../../stores/context";
 import { useTheme } from "../../theme/theme";
 import { truncate } from "../text";
-import { resolveSlash, slashCompletion, slashMatches, slashQuery, visibleSlash, type SlashCommand } from "./slash";
+import { parseSlash, slashCompletion, slashMatches, slashQuery, visibleSlash, type SlashCommand } from "./slash";
 import { composerHeight, composerLineCount } from "./composer-size";
 import { browseHistory, shouldBrowse, type Browse } from "./history";
 
@@ -84,16 +84,17 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
     if (text.startsWith("/")) {
       const list = visibleSlash({ ui, store, runtimes });
       // A row the arrows highlighted wins: Enter runs what the menu is showing.
-      const command = slashPick.current
-        ? slashMatches(raw, list).find((c) => c.name === slashPick.current)
-        : resolveSlash(text, list);
-      if (!command) {
+      const picked = slashPick.current ? slashMatches(raw, list).find((c) => c.name === slashPick.current) : undefined;
+      // A picked row was chosen before any arguments were typed, so it takes none.
+      const parsed = picked ? { command: picked, args: "" } : parseSlash(text, list);
+      if (!parsed) {
         ui.actions.toast(`No command for "${text.split(" ")[0]}". Use ↑↓ to pick a command or Tab to complete it.`, "error", 5000);
         return;
       }
       clear();
+      const { command, args } = parsed;
       try {
-        await command.run({ ui, store, runtimes });
+        await command.run({ ui, store, runtimes }, args);
       } catch (err) {
         ui.actions.toast(`${command.name}: ${err instanceof Error ? err.message : String(err)}`, "error", 6000);
       }
