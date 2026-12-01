@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../src/config/settings";
 import { createUiStore } from "../src/stores/ui";
 import { AgentsModal } from "../src/ui/modals/simple";
 import { COMMANDS } from "../src/keyboard/commands";
-import { resolveSlash, visibleSlash } from "../src/ui/agent/slash";
+import { parseSlash, visibleSlash } from "../src/ui/agent/slash";
 import { openTab, previousTab } from "../src/ui/workspace/tabs-model";
 
 // The composer's /agents runs the same openModal; the modal is what it opens.
@@ -34,7 +34,7 @@ describe("the agents picker", () => {
       agent("remote", "Remote parent", "parent", { labels: { "paseo.parent-agent-id": "parent", "paseo.parent-server-id": "remote" } }),
     ]);
 
-    const slash = resolveSlash("/subagents", visibleSlash(ctx));
+    const slash = parseSlash("/subagents", visibleSlash(ctx))?.command ?? null;
     expect(slash).not.toBeNull();
     await slash!.run(ctx);
     expect(ui.getState().modal).toEqual({ kind: "subagents" });

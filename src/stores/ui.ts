@@ -34,6 +34,7 @@ export type Modal =
   | { kind: "removeProject" }
   | { kind: "settings"; section?: string }
   | { kind: "sidebarMenu"; hostId: string; target: SidebarMenuTarget; /** Screen cell the menu opens at. */ x: number; y: number }
+  | { kind: "btw"; question: string; status: "asking" | "done"; answer?: string }
   | { kind: "model" }
   | { kind: "mode" }
   | { kind: "thinking" }
@@ -78,12 +79,19 @@ export interface UiState {
   showHidden: boolean;
   /** Expanded directories in the Files tab, `${hostId}:${workspaceId}:${path}`. */
   expanded: Record<string, true>;
+  /** Workspaces taken out of the sidebar, keyed like `tabs` (local only: the daemon still has them). */
+  hiddenWorkspaces: Record<string, true>;
+  /** Show the hidden workspaces again (dimmed). */
+  showHiddenWorkspaces: boolean;
 }
 
 export const tabsKey = (hostId: string, workspaceId: string) => `${hostId}:${workspaceId}`;
 
 /** The subset of UI state saved to state.json. */
-export type PersistedUi = Pick<UiState, "collapsed" | "selectedWorkspace" | "tabs" | "sidebarVisible" | "history">;
+export type PersistedUi = Pick<
+  UiState,
+  "collapsed" | "selectedWorkspace" | "tabs" | "sidebarVisible" | "history" | "hiddenWorkspaces" | "showHiddenWorkspaces"
+>;
 
 let toastSeq = 0;
 
@@ -107,6 +115,8 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
     filePath: null,
     showHidden: true,
     expanded: {},
+    hiddenWorkspaces: {},
+    showHiddenWorkspaces: false,
     ...initial,
   }));
   const set = store.setState;
@@ -178,12 +188,32 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
       }),
     selectWorkspace: (hostId: string, workspaceId: string) =>
       set((s) => ({ selectedWorkspace: { ...s.selectedWorkspace, [hostId]: workspaceId }, pickerOpen: false })),
+    /**
+     * Takes a workspace out of the sidebar. Hiding the one on screen moves to `fallback`
+     * (or nothing) so the main pane never shows a workspace the sidebar calls hidden.
+     */
+    hideWorkspace: (hostId: string, workspaceId: string, fallback?: string) =>
+      set((s) => {
+        const key = tabsKey(hostId, workspaceId);
+        const hiddenWorkspaces = { ...s.hiddenWorkspaces, [key]: true as const };
+        if (s.selectedWorkspace[hostId] !== workspaceId) return { hiddenWorkspaces };
+        return { hiddenWorkspaces, selectedWorkspace: { ...s.selectedWorkspace, [hostId]: fallback } };
+      }),
+    showWorkspace: (key: string) =>
+      set((s) => {
+        if (!s.hiddenWorkspaces[key]) return s;
+        const { [key]: _, ...hiddenWorkspaces } = s.hiddenWorkspaces;
+        return { hiddenWorkspaces };
+      }),
+    toggleHiddenWorkspaces: () => set((s) => ({ showHiddenWorkspaces: !s.showHiddenWorkspaces })),
     forgetWorkspace: (hostId: string, workspaceId: string) =>
       set((s) => {
-        const { [tabsKey(hostId, workspaceId)]: _, ...tabs } = s.tabs;
-        if (s.selectedWorkspace[hostId] !== workspaceId) return { tabs };
+        const key = tabsKey(hostId, workspaceId);
+        const { [key]: _tabs, ...tabs } = s.tabs;
+        const { [key]: _hidden, ...hiddenWorkspaces } = s.hiddenWorkspaces;
+        if (s.selectedWorkspace[hostId] !== workspaceId) return { tabs, hiddenWorkspaces };
         const { [hostId]: _selected, ...selectedWorkspace } = s.selectedWorkspace;
-        return { tabs, selectedWorkspace };
+        return { tabs, hiddenWorkspaces, selectedWorkspace };
       }),
     /** Applies a pure tab transition to one workspace; no-op transitions don't notify. */
     updateTabs: (key: string, fn: (t: T.WorkspaceTabs) => T.WorkspaceTabs) =>

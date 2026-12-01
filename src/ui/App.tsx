@@ -6,6 +6,7 @@ import { useTheme } from "../theme/theme";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ExplorerPanel, PANEL_MIN_TERM_WIDTH, panelWidth } from "./explorer/ExplorerPanel";
 import { AddFolderModal } from "./modals/AddFolderModal";
+import { BtwModal } from "./modals/BtwModal";
 import { ArchiveWorkspaceModal } from "./modals/ArchiveWorkspaceModal";
 import { AddHostModal, EditHostModal, HostsModal } from "./modals/HostsModals";
 import { NewAgentModal } from "./modals/NewAgentModal";
@@ -160,6 +161,8 @@ function ModalLayer() {
       return <ArchiveWorkspaceModal projects />;
     case "settings":
       return <SettingsModal initialSection={modal.section} />;
+    case "btw":
+      return <BtwModal question={modal.question} status={modal.status} answer={modal.answer} />;
     case "sidebarMenu":
       return <SidebarMenu hostId={modal.hostId} target={modal.target} x={modal.x} y={modal.y} />;
     case "mode":

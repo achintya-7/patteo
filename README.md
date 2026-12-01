@@ -120,12 +120,15 @@ The **Files** tab is the workspace's tree, listed by the daemon (so it works for
 
 ### And the rest
 
-- **Slash commands** in the composer: `/fork` to branch the conversation into a new tab, `/stop`, `/new`, `/model`, `/mode`, `/settings`.
+- **Slash commands** in the composer: `/fork` to branch the conversation into a new tab, `/btw <question>` to ask something beside the conversation, `/stop`, `/new`, `/model`, `/mode`, `/thinking`, `/settings`.
+- **`/btw`**: like Claude Code's side question. The agent's conversation is forked into a throwaway copy, the question is run there, and the copy is archived, so the answer never enters the real conversation and it works while the agent is busy.
 - **Subagents**: run `/subagents` or choose **Subagents…** from Ctrl-K. Pick a child in the current workspace to open its live conversation. Press backtick to return to the previous tab.
 - **Terminal**: press F2 or choose **Toggle terminal** from Ctrl-K. It opens on the far right at half the chat pane’s width before opening, subject to minimum pane widths. Hide and reopen it without stopping the shell. Set `"terminalShell": "zsh"` in `config.json` to use another executable; otherwise the host chooses its default shell.
 - **Resize panes** by dragging the vertical dividers with the left mouse button. Sizes are remembered until Patteo exits.
 - **herdr**: run patteo in a [herdr](https://herdr.dev) pane and the pane shows up under Agents as `paseo`: working while any agent on any connected host runs, blocked while one waits for your answer or a permission, idle otherwise. Set `PATTEO_HERDR=0` to turn it off.
 - **Add a folder** (`A`) as a workspace, with shell-style `Tab` completion.
+- **Favourites**: `f` in the sidebar (or the row's menu) pins a workspace; pinned ones sort first with a `★`. It is the daemon's pin, so Paseo Desktop shows the same star.
+- **Hide a workspace**: `x` in the sidebar (or the row's menu) takes it out of the list, locally, without touching the daemon. The project header counts what is hidden (`+1h`); **Ctrl-K → Show hidden workspaces** lists them again, dimmed.
 - **Archive a workspace**: highlight it in the sidebar and press `a`, or use **Archive a workspace…** from Ctrl-K to search the active host. Both ask before archiving.
 - **Remove a project**: highlight its sidebar header and press `a`, or use **Remove a project…** from Ctrl-K. Paseo removes the project from its registry and archives its workspaces without deleting the project folder.
 - **Many hosts** (`H`): add, rename, reconnect and switch between daemons.

@@ -65,9 +65,9 @@ describe("keyboard routing", () => {
     ui.actions.selectWorkspace("h", "w");
     ui.actions.updateTabs("h:w", (s) => ({ ...s, tabs: ["a"], active: "a" }));
     const runtimes = { get: () => ({}) } as never;
-    const command = resolveSlash("/delete", visibleSlash({ ui, store, runtimes }));
-    expect(command?.name).toBe("delete");
-    command!.run({ ui, store, runtimes });
+    const parsed = parseSlash("/delete", visibleSlash({ ui, store, runtimes }));
+    expect(parsed?.command.name).toBe("delete");
+    parsed!.command.run({ ui, store, runtimes });
     // The composer's agent — the tab the /delete was typed into — is the one offered.
     expect(ui.getState().modal).toMatchObject({ kind: "confirm", action: "agent.delete", payload: "a", title: "Delete agent?", confirmLabel: "Delete" });
   });
@@ -207,7 +207,7 @@ test("permissions dialog shows the request and its actions", async () => {
   }
 });
 
-import { SLASH_COMMANDS, resolveSlash, slashCompletion, slashMatches, slashQuery, visibleSlash } from "../src/ui/agent/slash";
+import { SLASH_COMMANDS, parseSlash, slashCompletion, slashMatches, slashQuery, visibleSlash } from "../src/ui/agent/slash";
 
 describe("slash commands", () => {
   test("only a leading / without arguments is a query", () => {
@@ -222,21 +222,21 @@ describe("slash commands", () => {
     expect(slashMatches("/", SLASH_COMMANDS).map((c) => c.name)).toEqual(SLASH_COMMANDS.map((c) => c.name).sort());
     expect(slashMatches("/for", SLASH_COMMANDS).map((c) => c.name)).toEqual(["fork"]);
     expect(slashMatches("/m", SLASH_COMMANDS).map((c) => c.name)).toEqual(["mode", "model"]);
-    expect(resolveSlash("/fork", SLASH_COMMANDS)?.name).toBe("fork");
-    expect(resolveSlash("/fo", SLASH_COMMANDS)?.name).toBe("fork");
-    expect(resolveSlash("/m", SLASH_COMMANDS)).toBeNull(); // model or mode: ambiguous
-    expect(resolveSlash("/fork please", SLASH_COMMANDS)).toBeNull();
-    expect(resolveSlash("/nope", SLASH_COMMANDS)).toBeNull();
+    expect(parseSlash("/fork", SLASH_COMMANDS)?.command.name).toBe("fork");
+    expect(parseSlash("/fo", SLASH_COMMANDS)?.command.name).toBe("fork");
+    expect(parseSlash("/m", SLASH_COMMANDS)).toBeNull(); // model or mode: ambiguous
+    expect(parseSlash("/fork please", SLASH_COMMANDS)).toMatchObject({ command: { name: "fork" }, args: "please" });
+    expect(parseSlash("/nope", SLASH_COMMANDS)).toBeNull();
   });
   test("/delete resolves, including as a unique prefix", () => {
-    expect(resolveSlash("/delete", SLASH_COMMANDS)?.name).toBe("delete");
-    expect(resolveSlash("/d", SLASH_COMMANDS)?.name).toBe("delete");
+    expect(parseSlash("/delete", SLASH_COMMANDS)?.command.name).toBe("delete");
+    expect(parseSlash("/d", SLASH_COMMANDS)?.command.name).toBe("delete");
     expect(slashCompletion("/del", SLASH_COMMANDS)?.value).toBe("/delete");
   });
 
   test("/agents resolves, including as a unique prefix", () => {
-    expect(resolveSlash("/agents", SLASH_COMMANDS)?.name).toBe("agents");
-    expect(resolveSlash("/a", SLASH_COMMANDS)?.name).toBe("agents");
+    expect(parseSlash("/agents", SLASH_COMMANDS)?.command.name).toBe("agents");
+    expect(parseSlash("/a", SLASH_COMMANDS)?.command.name).toBe("agents");
     expect(slashCompletion("/ag", SLASH_COMMANDS)?.value).toBe("/agents");
   });
 });
