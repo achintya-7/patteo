@@ -12,7 +12,7 @@ import { createSettingsStore } from "../src/stores/settings";
 import { createUiStore } from "../src/stores/ui";
 import { findTheme, THEMES } from "../src/theme/themes";
 import { parseHostAddress } from "../src/ui/modals/HostsModals";
-import { usableProviders } from "../src/ui/modals/NewAgentModal";
+import { usableProviders } from "../src/ui/modals/simple";
 import { AppRoot, createAppState } from "../src/app-root";
 
 const key = (name: string, o: Partial<{ ctrl: boolean; shift: boolean; meta: boolean; sequence: string }> = {}) => ({ name, ctrl: false, meta: false, shift: false, sequence: name, ...o });

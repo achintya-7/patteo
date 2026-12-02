@@ -11,7 +11,7 @@ import { useApp, useSession, useSettings } from "../../stores/context";
 import { THEMES } from "../../theme/themes";
 import { useTheme } from "../../theme/theme";
 import { padEnd, truncate } from "../text";
-import { usableProviders } from "./NewAgentModal";
+import { usableProviders } from "./simple";
 
 const SECTIONS = ["appearance", "agents", "hosts", "keyboard", "about"] as const;
 type Section = (typeof SECTIONS)[number];

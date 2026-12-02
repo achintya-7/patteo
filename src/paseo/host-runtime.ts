@@ -493,21 +493,31 @@ export class HostRuntime {
    * Forks an agent's conversation into a new agent in the same workspace, the way
    * Desktop's "fork in new tab" does: the daemon projects the timeline into a
    * chat-history attachment, and the new agent starts with it.
+   *
+   * `onto` runs the copy on another provider and model: a live agent can't change
+   * provider in place, so a model from another provider continues the conversation in
+   * a new agent. Thinking and options belong to the model and provider left behind,
+   * so they stay; the mode comes along when the target offers it.
    */
-  async fork(agentId: string): Promise<string> {
+  async fork(agentId: string, onto?: { provider: string; model: string; modes: { id: string }[] }): Promise<string> {
     const agent = this.store.getState().hosts[this.id]?.agents[agentId];
     if (!agent) throw new Error("Agent not found");
     if (!agent.workspaceId) throw new Error("This agent has no workspace to fork into");
     const payload = await this.api.daemon.buildAgentForkContext(agentId);
     if (!payload.attachment) throw new Error("The daemon returned no conversation to fork");
     const handle = await this.api.workspaces.ref(agent.workspaceId).agents.create({
-      config: {
-        // The high-level create takes "provider/model" in one field.
-        provider: agent.model ? `${agent.provider}/${agent.model}` : agent.provider,
-        ...(agent.currentModeId ? { modeId: agent.currentModeId } : {}),
-        ...(agent.thinkingOptionId ? { thinkingOptionId: agent.thinkingOptionId } : {}),
-        ...(agent.options ? { options: agent.options } : {}),
-      },
+      config: onto
+        ? {
+            provider: `${onto.provider}/${onto.model}`,
+            ...(agent.currentModeId && onto.modes.some((m) => m.id === agent.currentModeId) ? { modeId: agent.currentModeId } : {}),
+          }
+        : {
+            // The high-level create takes "provider/model" in one field.
+            provider: agent.model ? `${agent.provider}/${agent.model}` : agent.provider,
+            ...(agent.currentModeId ? { modeId: agent.currentModeId } : {}),
+            ...(agent.thinkingOptionId ? { thinkingOptionId: agent.thinkingOptionId } : {}),
+            ...(agent.options ? { options: agent.options } : {}),
+          },
       attachments: [payload.attachment],
     });
     return handle.id;
