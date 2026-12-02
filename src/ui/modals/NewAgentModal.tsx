@@ -8,7 +8,8 @@ import { useTheme } from "../../theme/theme";
 import { openTab } from "../workspace/tabs-model";
 import { Skeleton, WorkingLine } from "../motion/Motion";
 import { truncate } from "../text";
-import { Overlay } from "./Overlay";
+import { Overlay, overlayInner } from "./Overlay";
+import { SelectList } from "./SelectList";
 import { modelLabel, normalizeModels } from "./simple";
 
 interface ProviderInfo {
@@ -19,6 +20,7 @@ interface ProviderInfo {
 }
 
 type Field = "provider" | "model" | "mode" | "prompt";
+type Picker = "provider" | "model";
 const FIELDS: Field[] = ["provider", "model", "mode", "prompt"];
 
 /** Provider snapshot → selectable providers (enabled + ready only). */
@@ -50,17 +52,18 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
   const t = useTheme();
   const { ui, store, runtimes } = useApp();
   const defaults = useSettings((s) => s.settings.agentDefaults);
-  const { width } = useTerminalDimensions();
+  const { width, height } = useTerminalDimensions();
   const sel = selection({ ui, store });
   const where = agentTarget(target, sel);
   const runtime = where ? runtimes.get(where.hostId) : undefined;
 
   const [providers, setProviders] = useState<ProviderInfo[] | null>(null);
   const [pi, setPi] = useState(0);
-  const [models, setModels] = useState<{ id: string; label: string; provider?: string }[] | null>(null);
+  const [catalog, setCatalog] = useState<{ provider: string; models: ReturnType<typeof normalizeModels> } | null>(null);
   const [mi, setMi] = useState(0);
   const [modeIdx, setModeIdx] = useState(0);
   const [field, setField] = useState<Field>("prompt");
+  const [picker, setPicker] = useState<Picker | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const promptRef = useRef<TextareaRenderable>(null);
@@ -79,21 +82,27 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
   }, []);
 
   const provider = providers?.[pi];
+  const models = catalog && catalog.provider === provider?.provider ? catalog.models : null;
   useEffect(() => {
     if (!provider || !runtime) return;
-    setModels(null);
+    let active = true;
+    setCatalog(null);
     runtime
       .listModels(provider.provider)
       .then((r) => {
+        if (!active) return;
         const list = normalizeModels(r);
-        setModels(list);
         const preferred = provider.provider === (defaults.provider ?? sel.agent?.provider) ? defaults.model ?? sel.agent?.model : undefined;
         const idx = list.findIndex((m) => m.id === preferred);
         setMi(idx >= 0 ? idx : 0);
+        setCatalog({ provider: provider.provider, models: list });
       })
-      .catch(() => setModels([]));
+      .catch(() => {
+        if (active) setCatalog({ provider: provider.provider, models: [] });
+      });
     const modeIdx = provider.modes.findIndex((m) => m.id === (defaults.modeId ?? provider.defaultModeId));
     setModeIdx(modeIdx >= 0 ? modeIdx : 0);
+    return () => { active = false; };
   }, [provider?.provider]);
 
   const submit = async () => {
@@ -137,7 +146,7 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
   };
 
   useKeyboard((k) => {
-    if (busy) return;
+    if (busy || picker) return;
     if (k.name === "escape") return ui.actions.closeModal();
     const field = fieldRef.current;
     const fi = FIELDS.indexOf(field);
@@ -146,14 +155,30 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
       if (k.name === "up") return go(FIELDS[Math.max(0, fi - 1)]!);
       if (k.name === "down") return go(FIELDS[fi + 1]!);
       if (k.name === "left" || k.name === "h") return cycle(-1);
+      if (k.name === "return" || k.name === "space") {
+        if (field === "provider" && providers?.length) return setPicker("provider");
+        if (field === "model" && models?.length) return setPicker("model");
+        if (k.name === "return" && field === "mode") return void submit();
+      }
       if (k.name === "right" || k.name === "l" || k.name === "space") return cycle(1);
-      if (k.name === "return") return void submit();
     } else if (k.name === "up" && (promptRef.current?.logicalCursor.row ?? 0) === 0) {
       return go("mode");
     }
   });
 
-  const inner = Math.min(72, width - 4) - 4;
+  const inner = overlayInner(72, width);
+  const choices = picker === "provider"
+    ? (providers ?? []).map((p) => ({ id: p.provider, label: p.label }))
+    : picker === "model"
+      ? (models ?? []).map((m) => ({ id: m.id, label: modelLabel(m), detail: m.description }))
+      : [];
+  const selectedId = picker === "provider" ? provider?.provider : models?.[mi]?.id;
+  const fieldHint: Record<Field, string> = {
+    provider: providers?.length ? "⏎ browse providers" : "",
+    model: models?.length ? "⏎ browse models" : "",
+    mode: "⏎ starts the agent",
+    prompt: "⏎ starts the agent · ⇧⏎ new line",
+  };
   const pickRow = (f: Field, label: string, value: string | null, extra?: string) => {
     const on = field === f;
     return (
@@ -177,39 +202,68 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
   };
 
   return (
-    <Overlay title={`New agent · ${truncate(where?.label ?? "", 30)}`} width={72} height={20} footer="tab fields · ←→ change · ⏎ start · esc cancel">
-      {!providers && !error ? (
-        <Skeleton rows={3} width={inner} />
-      ) : (
-        <>
-          {pickRow("provider", "Provider", provider?.label ?? "none available", providers ? `${pi + 1}/${providers.length}` : undefined)}
-          {pickRow("model", "Model", models === null ? null : models[mi] ? modelLabel(models[mi]!) : "default", models?.length ? `${mi + 1}/${models.length}` : undefined)}
-          {pickRow("mode", "Mode", provider?.modes[modeIdx]?.label ?? "default")}
-          <box height={1} />
-          <text fg={field === "prompt" ? t.accent : t.muted} attributes={field === "prompt" ? TextAttributes.BOLD : TextAttributes.NONE}>{"First message (optional)"}</text>
-          <box border borderStyle="rounded" borderColor={field === "prompt" ? t.accent : t.border} flexGrow={1} paddingLeft={1} paddingRight={1}>
-            <textarea
-              ref={promptRef}
-              focused={field === "prompt" && !busy}
-              placeholder="What should it work on?"
-              placeholderColor={t.subtle}
-              textColor={t.text}
-              focusedTextColor={t.text}
-              backgroundColor={t.overlay}
-              focusedBackgroundColor={t.overlay}
-              cursorColor={t.accent}
-              keyBindings={[
-                { name: "return", action: "submit" },
-                { name: "return", shift: true, action: "newline" },
-                { name: "linefeed", action: "newline" },
-              ]}
-              onSubmit={() => void submit()}
-            />
-          </box>
-        </>
-      )}
-      <box height={1} flexShrink={0}>
-        {busy ? <WorkingLine label="Starting agent…" /> : error ? <text fg={t.error}>{truncate(error, inner)}</text> : <text fg={t.subtle}>{"⏎ starts the agent · ⇧⏎ new line"}</text>}
+    <Overlay
+      title={picker === "provider" ? "Provider for new agent" : picker === "model" ? `Model · ${provider?.label ?? ""}` : `New agent · ${truncate(where?.label ?? "", 30)}`}
+      width={72}
+      height={20}
+      footer={picker ? "↑↓ move · ⏎ select · esc back" : "tab fields · ←→ change · esc cancel"}
+    >
+      {picker ? (
+        <SelectList
+          items={choices.map((item) => ({
+            ...item,
+            hint: item.id === selectedId ? "current" : "",
+            marker: { glyph: item.id === selectedId ? "●" : "○", color: item.id === selectedId ? t.accent : t.subtle },
+          }))}
+          initialId={selectedId}
+          width={inner}
+          height={Math.min(20, height - 2) - 2}
+          placeholder={picker === "provider" ? "Search providers" : "Search models"}
+          onCancel={() => setPicker(null)}
+          onSelect={(item) => {
+            const index = choices.findIndex((choice) => choice.id === item.id);
+            if (picker === "provider") setPi(index);
+            else setMi(index);
+            setPicker(null);
+          }}
+        />
+      ) : null}
+      <box flexDirection="column" flexGrow={1} visible={!picker}>
+        {!providers && !error ? (
+          <Skeleton rows={3} width={inner} />
+        ) : (
+          <>
+            {pickRow("provider", "Provider", provider?.label ?? "none available", providers ? `${pi + 1}/${providers.length}` : undefined)}
+            {pickRow("model", "Model", models === null ? null : models[mi] ? modelLabel(models[mi]!) : "default", models?.length ? `${mi + 1}/${models.length}` : undefined)}
+            {pickRow("mode", "Mode", provider?.modes[modeIdx]?.label ?? "default")}
+            <box height={1} />
+            <text fg={field === "prompt" ? t.accent : t.muted} attributes={field === "prompt" ? TextAttributes.BOLD : TextAttributes.NONE}>{"First message (optional)"}</text>
+            <box border borderStyle="rounded" borderColor={field === "prompt" ? t.accent : t.border} flexGrow={1} paddingLeft={1} paddingRight={1}>
+              <textarea
+                ref={promptRef}
+                focused={field === "prompt" && !busy && !picker}
+                placeholder="What should it work on?"
+                placeholderColor={t.subtle}
+                textColor={t.text}
+                focusedTextColor={t.text}
+                backgroundColor={t.overlay}
+                focusedBackgroundColor={t.overlay}
+                cursorColor={t.accent}
+                keyBindings={[
+                  { name: "return", action: "submit" },
+                  { name: "return", shift: true, action: "newline" },
+                  { name: "linefeed", action: "newline" },
+                ]}
+                onSubmit={() => void submit()}
+              />
+            </box>
+          </>
+        )}
+        <box height={1} flexShrink={0}>
+          {busy ? <WorkingLine label="Starting agent…" /> : error ? <text fg={t.error}>{truncate(error, inner)}</text> : (
+            <text fg={t.subtle}>{fieldHint[field]}</text>
+          )}
+        </box>
       </box>
     </Overlay>
   );

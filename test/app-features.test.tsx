@@ -994,7 +994,7 @@ describe("a new agent in a folder that isn't in the sidebar", () => {
     }
   });
 
-  test("the new-agent dialog starts the agent in that folder, even though nothing is selected", async () => {
+  test("the new-agent pickers keep the draft and start the chosen model in the target folder", async () => {
     const origError = console.error;
     console.error = () => {};
     try {
@@ -1006,8 +1006,16 @@ describe("a new agent in a folder that isn't in the sidebar", () => {
       const created: unknown[] = [];
       const runtimes = {
         get: () => ({
-          providers: async () => ({ entries: [{ provider: "claude", label: "Claude", enabled: true, status: "ready", modes: [{ id: "auto", label: "Auto" }] }] }),
-          listModels: async () => ({ models: [{ id: "haiku", label: "Haiku" }] }),
+          providers: async () => ({ entries: [
+            { provider: "claude", label: "Claude" },
+            { provider: "opencode", label: "OpenCode", modes: [{ id: "auto", label: "Auto" }] },
+          ] }),
+          listModels: async (provider: string) => ({
+            models: provider === "claude" ? [{ id: "haiku", label: "Haiku" }] : [
+              ...Array.from({ length: 20 }, (_, i) => ({ id: `anthropic/model-${i}`, label: `Model ${i}` })),
+              { id: "mistral/glm", label: "GLM" },
+            ],
+          }),
           createAgent: async (opts: unknown) => { created.push(opts); return { id: "a-new" }; },
         }),
       } as never;
@@ -1018,15 +1026,47 @@ describe("a new agent in a folder that isn't in the sidebar", () => {
         </AppContext.Provider>,
         { width: 90, height: 24 },
       );
-      for (let i = 0; i < 4; i++) { await Bun.sleep(25); await t.renderOnce(); }
+      const render = async () => { await Bun.sleep(20); await t.renderOnce(); };
+      for (let i = 0; i < 4; i++) await render();
       expect(t.captureCharFrame()).toContain("brand-new");
-      t.mockInput.pressTab(); // off the prompt field, onto the pickers
-      await Bun.sleep(20);
-      await t.renderOnce();
+      for (const ch of "Review this folder") t.mockInput.pressKey(ch);
+      t.mockInput.pressTab(); // focus Provider
+      await render();
       t.mockInput.pressEnter();
-      await Bun.sleep(40);
-      await t.renderOnce();
-      expect(created).toEqual([{ workspaceId: "w-new", cwd: "/tmp/brand-new", config: { provider: "claude/haiku", modeId: "auto" } }]);
+      await render();
+      expect(t.captureCharFrame()).toContain("Search providers");
+      t.mockInput.pressArrow("down");
+      await render();
+      t.mockInput.pressEnter(); // choose OpenCode
+      await render();
+      t.mockInput.pressTab(); // focus Model
+      await render();
+      t.mockInput.pressEnter();
+      await render();
+      expect(t.captureCharFrame()).toContain("Search models");
+      expect(t.captureCharFrame()).not.toContain("mistral/GLM");
+      t.mockInput.pressArrow("up"); // wrap to a model below the visible page
+      await render();
+      expect(t.captureCharFrame()).toContain("mistral/GLM");
+      t.mockInput.pressEscape();
+      await render();
+      expect(t.captureCharFrame()).toContain("anthropic/Model 0");
+      expect(ui.getState().modal?.kind).toBe("newAgent");
+      t.mockInput.pressEnter();
+      await render();
+      for (const ch of "mistral") t.mockInput.pressKey(ch);
+      await render();
+      expect(t.captureCharFrame()).not.toContain("anthropic/Model 0");
+      t.mockInput.pressEnter(); // choose the filtered model
+      await render();
+      expect(t.captureCharFrame()).toContain("mistral/GLM");
+      expect(t.captureCharFrame()).toContain("Review this folder");
+      expect(created).toEqual([]);
+      t.mockInput.pressTab(); // focus Mode
+      await render();
+      t.mockInput.pressEnter();
+      await render();
+      expect(created).toEqual([{ workspaceId: "w-new", cwd: "/tmp/brand-new", config: { provider: "opencode/mistral/glm", modeId: "auto" }, prompt: "Review this folder" }]);
       expect(ui.getState().tabs["h:w-new"]?.tabs).toEqual(["a-new"]);
       expect(ui.getState().modal).toBeNull();
       t.renderer.destroy();
