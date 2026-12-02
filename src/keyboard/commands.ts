@@ -3,6 +3,7 @@
  * user keymaps (settings.keymap) all read this one registry — the Desktop app's
  * action-id pattern, adapted to a terminal.
  */
+import { isDelegatedAgent } from "@getpaseo/protocol/agent-labels";
 import type { RuntimeManager } from "../paseo/runtime-manager";
 import type { SessionStore } from "../stores/session";
 import type { SettingsStore } from "../stores/settings";
@@ -169,7 +170,7 @@ export const COMMANDS: Command[] = [
     detail: (c) => {
       const { host, workspaceId } = selection(c);
       if (!host || !workspaceId) return undefined;
-      const n = Object.values(host.agents).filter((a) => a.workspaceId === workspaceId && !a.archivedAt).length;
+      const n = Object.values(host.agents).filter((a) => a.workspaceId === workspaceId && !a.archivedAt && !isDelegatedAgent(a)).length;
       return `${n} agent${n === 1 ? "" : "s"}`;
     },
     when: (c) => !!selection(c).workspaceId,

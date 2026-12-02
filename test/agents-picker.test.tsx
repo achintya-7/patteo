@@ -67,7 +67,7 @@ describe("the agents picker", () => {
     }
   });
 
-  test("lists this workspace's live agents only, marks the current one, and Enter opens the picked one", async () => {
+  test("lists only live top-level agents in this workspace and opens the selected one", async () => {
     const origError = console.error;
     console.error = () => {};
     try {
@@ -84,13 +84,21 @@ describe("the agents picker", () => {
         { id: "b", status: "idle", cwd: "/r", workspaceId: "w", updatedAt: ago(600), provider: "claude", model: "claude-haiku", title: "Other one" } as never,
         { id: "c", status: "idle", cwd: "/r", workspaceId: "w2", updatedAt: ago(0), provider: "claude", model: "claude-haiku", title: "Elsewhere one" } as never,
         { id: "d", status: "idle", cwd: "/r", workspaceId: "w", updatedAt: ago(0), provider: "claude", model: "claude-haiku", title: "Archived one", archivedAt: ago(10) } as never,
+        { id: "child", status: "running", workspaceId: "w", updatedAt: ago(30), provider: "claude", title: "Direct child", labels: { "paseo.parent-agent-id": "a" } } as never,
+        { id: "grandchild", status: "idle", workspaceId: "w", updatedAt: ago(60), provider: "claude", title: "Grandchild", labels: { "paseo.parent-agent-id": "child" } } as never,
+        { id: "delegated", status: "idle", workspaceId: "w", updatedAt: ago(90), provider: "claude", title: "Remote child", labels: { "paseo.parent-agent-id": "remote-parent", "paseo.parent-server-id": "remote" } } as never,
       ]);
       const ui = createUiStore();
       ui.actions.selectWorkspace("h", "w");
       ui.actions.updateTabs("h:w", (s) => ({ ...s, tabs: ["a"], active: "a" }));
       const settings = createSettingsStore(DEFAULT_SETTINGS, [], { persist: false });
+      const ctx = { store, ui, runtimes: {} as never, settings, quit: () => {} };
+      const slash = resolveSlash("/agents", visibleSlash(ctx));
+      expect(slash).not.toBeNull();
+      await slash!.run(ctx);
+      expect(ui.getState().modal).toEqual({ kind: "agents" });
       const t = await testRender(
-        <AppContext.Provider value={{ store, ui, runtimes: {} as never, settings } as never}>
+        <AppContext.Provider value={ctx}>
           <box width={80} height={24}><AgentsModal /></box>
         </AppContext.Provider>,
         { width: 80, height: 24 },
@@ -106,6 +114,10 @@ describe("the agents picker", () => {
         expect(frame).toContain("10m ago");
         expect(frame).not.toContain("Elsewhere one"); // another workspace's agent
         expect(frame).not.toContain("Archived one"); // archived agents don't come back
+        expect(frame).not.toContain("Direct child");
+        expect(frame).not.toContain("Grandchild");
+        expect(frame).not.toContain("Remote child");
+        expect(COMMANDS.find((c) => c.id === "agent.list")!.detail?.(ctx)).toBe("2 agents");
 
         // The cursor starts on the current agent; picking the other opens it as a tab.
         t.mockInput.pressArrow("down");
