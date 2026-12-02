@@ -1075,3 +1075,68 @@ describe("new agent without a workspace", () => {
     }
   });
 });
+
+describe("new-agent first-message focus", () => {
+  test.each(["up on the first line", "clicking the editor"] as const)("%s keeps typing out of the mode selector", async (interaction) => {
+    const target = { hostId: "h", workspaceId: "w", cwd: "/tmp/example", label: "example" };
+    const store = createSessionStore();
+    const ui = createUiStore();
+    const settings = createSettingsStore(DEFAULT_SETTINGS, [], { persist: false });
+    const created: unknown[] = [];
+    const runtimes = {
+      get: () => ({
+        providers: async () => ({ entries: [{
+          provider: "claude",
+          modes: [{ id: "auto", label: "Auto" }, { id: "plan", label: "Plan" }],
+        }] }),
+        listModels: async () => ({ models: [{ id: "haiku", label: "Haiku" }] }),
+        createAgent: async (opts: unknown) => { created.push(opts); return { id: "a-new" }; },
+      }),
+    } as never;
+    const origError = console.error;
+    console.error = () => {};
+    const t = await testRender(
+      <AppContext.Provider value={{ store, ui, runtimes, settings }}>
+        <box width={90} height={24}><NewAgentModal target={target} /></box>
+      </AppContext.Provider>,
+      { width: 90, height: 24 },
+    );
+    try {
+      const render = async () => { await Bun.sleep(20); await t.renderOnce(); };
+      await render();
+      await render();
+      expect(t.captureCharFrame()).toContain("Auto");
+      t.mockInput.pressTab({ shift: true }); // deliberately focus Mode
+      await render();
+      t.mockInput.pressArrow("right");
+      await render();
+      expect(t.captureCharFrame()).toContain("Plan");
+      if (interaction === "up on the first line") {
+        t.mockInput.pressTab(); // return to the editor
+        await render();
+        t.mockInput.pressKey("a");
+        t.mockInput.pressArrow("up");
+      } else {
+        const placeholder = "What should it work on?";
+        const lines = t.captureCharFrame().split("\n");
+        const y = lines.findIndex((line) => line.includes(placeholder));
+        expect(y).toBeGreaterThanOrEqual(0);
+        await t.mockMouse.click(lines[y]!.indexOf(placeholder), y);
+      }
+      await render();
+      for (const ch of "hello world") t.mockInput.pressKey(ch);
+      await render();
+      t.mockInput.pressEnter();
+      await render();
+      expect(created).toEqual([{
+        workspaceId: "w",
+        cwd: "/tmp/example",
+        config: { provider: "claude/haiku", modeId: "plan" },
+        prompt: interaction === "up on the first line" ? "ahello world" : "hello world",
+      }]);
+    } finally {
+      t.renderer.destroy();
+      console.error = origError;
+    }
+  });
+});
