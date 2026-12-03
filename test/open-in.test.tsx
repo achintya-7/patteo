@@ -111,7 +111,7 @@ describe("the Open in dialog", () => {
       const frame = t.captureCharFrame();
       expect(frame).toContain("VS Code");
       expect(frame).toContain("Zed");
-      expect(frame).toContain("Finder");
+      expect(frame).toMatch(/Finder|File manager/); // the label follows the platform
       expect(frame).toContain("Branch feat/x on GitHub");
       t.mockInput.pressEnter(); // first row: VS Code
       await Bun.sleep(10);
