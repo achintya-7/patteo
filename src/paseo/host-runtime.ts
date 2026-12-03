@@ -56,6 +56,15 @@ interface OpenTimeline {
   refetching: boolean;
 }
 
+/** "@" completion: enough of a tree to find a file, without crawling a monorepo. */
+const MENTION_MAX_DIRS = 150;
+const MENTION_MAX_FILES = 5000;
+const MENTION_CACHE_MS = 60_000;
+const MENTION_SKIP = new Set([
+  ".git", "node_modules", "dist", "build", "out", "target", "vendor", ".venv", "venv",
+  "__pycache__", ".next", ".nuxt", ".cache", "coverage", ".turbo", ".gradle", ".idea",
+]);
+
 export class HostRuntime {
   readonly id: string;
   private client: PaseoClient | null = null;
@@ -68,6 +77,8 @@ export class HostRuntime {
   private cleanups: Unsub[] = [];
   private timelines = new Map<string, OpenTimeline>();
   private shells = new Map<string, Promise<PaseoTerminalHandle>>();
+  /** Workspace file lists for "@" completion, kept for MENTION_CACHE_MS. */
+  private mentionCache = new Map<string, { at: number; files: string[] }>();
 
   constructor(
     readonly config: HostConfig,
@@ -457,6 +468,40 @@ export class HostRuntime {
     } catch (err) {
       put({ entries: prev?.entries ?? [], loading: false, error: errorText(err) });
     }
+  }
+
+  /**
+   * Every file path in the workspace, for "@" completion. The daemon lists one directory at a
+   * time, so this walks the tree once (a few directories at a time), skips the heavy folders,
+   * and caches the result briefly: typing "@" must not hit the daemon on every keystroke.
+   */
+  async mentionFiles(workspaceId: string): Promise<string[]> {
+    const cached = this.mentionCache.get(workspaceId);
+    if (cached && Date.now() - cached.at < MENTION_CACHE_MS) return cached.files;
+    const cwd = this.workspaceCwd(workspaceId);
+    if (!cwd) return [];
+    const files: string[] = [];
+    let queue: string[] = [""];
+    let dirs = 0;
+    while (queue.length && dirs < MENTION_MAX_DIRS && files.length < MENTION_MAX_FILES) {
+      const batch = queue.splice(0, 8);
+      dirs += batch.length;
+      const listings = await Promise.all(
+        batch.map((dir) => this.api.daemon.listDirectory(cwd, dir || ".").catch(() => null)),
+      );
+      for (const listing of listings) {
+        if (!listing) continue;
+        for (const e of toDirEntries(listing as never)) {
+          if (e.kind === "directory") {
+            if (!MENTION_SKIP.has(e.name)) queue.push(e.path);
+          } else if (files.length < MENTION_MAX_FILES) {
+            files.push(e.path);
+          }
+        }
+      }
+    }
+    this.mentionCache.set(workspaceId, { at: Date.now(), files });
+    return files;
   }
 
   /** Reads a file for the viewer; large files come back truncated. */

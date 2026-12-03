@@ -1,11 +1,12 @@
 import { TextAttributes, type TextareaRenderable } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useSession, useUi } from "../../stores/context";
 import { useTheme } from "../../theme/theme";
 import { truncate } from "../text";
 import { resolveSlash, slashCompletion, slashMatches, slashQuery, visibleSlash, type SlashCommand } from "./slash";
 import { composerHeight, composerLineCount } from "./composer-size";
+import { applyMention, filterMentions, mentionAt, type MentionQuery } from "./mentions";
 import { browseHistory, shouldBrowse, type Browse } from "./history";
 
 const compactTokens = new Intl.NumberFormat("en-US", { notation: "compact" });
@@ -45,15 +46,45 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
   const [sending, setSending] = useState(false);
   /** Set while Up/Down walk the prompt history; `shown` is the entry on screen. Typing ends the walk. */
   const walk = useRef<{ state: Browse; shown: string } | null>(null);
+  // "@" completion: the token under the cursor, the workspace's files, and the highlighted row.
+  const [mention, setMention] = useState<MentionQuery | null>(null);
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [pick, setPick] = useState(0);
+  // The key handler is registered once, so it reads the index from a ref, not from the render.
+  const pickRef = useRef(0);
+  const choose = (next: number) => {
+    pickRef.current = next;
+    setPick(next);
+  };
+  const loadingFor = useRef<string | null>(null);
+  const matches = useMemo(() => (mention && files ? filterMentions(files, mention.query) : []), [mention, files]);
+  const mentionOpen = focused && !!mention && matches.length > 0;
 
   // A restored draft sizes the layout immediately.
   useEffect(() => onHeight?.(composerHeight(lines, maxLines)), []);
+  // Another workspace means another file list (the composer can be reused when the agent changes).
+  useEffect(() => {
+    setFiles(null);
+    loadingFor.current = null;
+  }, [agent?.workspaceId]);
 
   const sync = () => {
     const text = ref.current?.plainText ?? "";
     if (walk.current && walk.current.shown !== text) walk.current = null;
     ui.actions.setDraft(draftKey, text);
     pickSlash(null);
+    const next = mentionAt(text, ref.current?.cursorOffset ?? 0);
+    setMention((prev) => (prev?.start === next?.start && prev?.query === next?.query ? prev : next));
+    choose(0);
+    const ws = agent?.workspaceId;
+    if (next && ws && files === null && loadingFor.current !== ws) {
+      loadingFor.current = ws;
+      void runtimes
+        .get(hostId)
+        ?.mentionFiles(ws)
+        .then((list) => setFiles(list))
+        .catch(() => setFiles([]));
+    }
     const n = composerLineCount(text, textWidth);
     if (n !== lines) {
       setLines(n);
@@ -129,8 +160,38 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
     sync();
   };
 
+  /** Replaces the "@" token with the picked path. */
+  const completeMention = (path: string | undefined) => {
+    const field = ref.current;
+    if (!field || !path) return;
+    const next = applyMention(field.plainText, field.cursorOffset, path);
+    field.setText(next.text);
+    field.cursorOffset = next.cursor;
+    setMention(null);
+    sync();
+  };
+
   useKeyboard((k) => {
     if (!focused) return;
+    // The mention menu owns the arrows, Tab and Enter while it is showing.
+    if (mentionOpen) {
+      if (k.name === "down" || (k.ctrl && k.name === "n")) {
+        k.preventDefault();
+        return choose((pickRef.current + 1) % matches.length);
+      }
+      if (k.name === "up" || (k.ctrl && k.name === "p")) {
+        k.preventDefault();
+        return choose((pickRef.current - 1 + matches.length) % matches.length);
+      }
+      if (k.name === "tab" || k.name === "return" || k.name === "enter") {
+        k.preventDefault();
+        return completeMention(matches[Math.min(pickRef.current, matches.length - 1)]);
+      }
+      if (k.name === "escape") {
+        k.preventDefault();
+        return setMention(null); // dismiss the list, stay in the composer
+      }
+    }
     if (k.name === "escape") {
       pickSlash(null);
       return ui.actions.setFocus("main");
@@ -175,14 +236,14 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
   const running = agent?.status === "running";
   const mode = agent?.availableModes?.find((m) => m.id === agent.currentModeId)?.label ?? agent?.currentModeId ?? "";
   const model = agent?.model ?? agent?.provider ?? "";
-  const matches = focused ? slashMatches(draftText, slashList) : [];
+  const slashMatchesNow = focused ? slashMatches(draftText, slashList) : [];
   const requestedThinking = agent?.thinkingOptionId;
   const effectiveThinking = agent?.effectiveThinkingOptionId;
   const thinking = requestedThinking && requestedThinking !== "default"
     ? requestedThinking
     : effectiveThinking && effectiveThinking !== "default" ? `${effectiveThinking} (default)` : "default";
   const hints = focused
-    ? matches.length ? "↑↓ pick · ⏎ run · tab complete · esc" : `⏎ send · ⌥⏎ newline · ↑ history · ${running ? "^X stop · " : ""}esc`
+    ? slashMatchesNow.length ? "↑↓ pick · ⏎ run · tab complete · esc" : `⏎ send · ⌥⏎ newline · ↑ history · ${running ? "^X stop · " : ""}esc`
     : running
       ? "i write · ^X stop"
       : "i to write";
@@ -242,11 +303,35 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
           onContentChange={sync}
         />
       </box>
-      <SlashHints matches={matches} selected={slashName} width={width} />
+      {mention && files === null ? (
+        <text fg={t.subtle} wrapMode="none" paddingLeft={2}>{"  reading the workspace…"}</text>
+      ) : null}
+      {mentionOpen ? <MentionHints matches={matches} pick={pick} width={width} /> : null}
+      <SlashHints matches={slashMatchesNow} selected={slashName} width={width} />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
         <text fg={t.accent} attributes={TextAttributes.BOLD} wrapMode="none">{left}</text>
         <text fg={t.subtle} wrapMode="none">{right}</text>
       </box>
+    </box>
+  );
+}
+
+/** The "@" menu above the box: the files the typed prefix matches, the highlighted one first. */
+function MentionHints({ matches, pick, width }: { matches: string[]; pick: number; width: number }) {
+  const t = useTheme();
+  return (
+    <box flexDirection="column" flexShrink={0} paddingLeft={2}>
+      {matches.slice(0, 8).map((path, i) => {
+        const sel = i === pick;
+        return (
+          <box key={path} height={1} backgroundColor={sel ? t.element : undefined}>
+            <text wrapMode="none">
+              <span fg={sel ? t.accent : t.subtle}>{sel ? "▌" : " "}</span>
+              <span fg={sel ? t.text : t.muted}>{`@${truncate(path, Math.max(8, width - 8))}`}</span>
+            </text>
+          </box>
+        );
+      })}
     </box>
   );
 }

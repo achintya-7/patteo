@@ -85,6 +85,7 @@ bun run build                  # single binary: dist/patteo
 | `?` | see all shortcuts |
 | `n` | start a new agent (provider, model, mode, first message) |
 | `i` | write to the agent (`Enter` sends, `Alt+Enter` adds a line, `Esc` leaves the box) |
+| `@` | reference a file in the message: type `@` and part of a path, `↑↓` picks, `Tab`/`Enter` completes |
 | `Up` | in an empty box, bring back an earlier prompt (`Up`/`Down` walk your history, which survives restarts) |
 | `m` or right-click | in the sidebar, a menu for the workspace: new agent, copy path, archive |
 | `O` | open this workspace in VS Code, Zed, Finder, or its branch/PR on GitHub |
