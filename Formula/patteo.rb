@@ -1,28 +1,28 @@
 class Patteo < Formula
   desc "Fast, keyboard-first terminal client for Paseo"
   homepage "https://github.com/achintya-7/patteo"
-  version "0.5.0"
+  version "0.6.0"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/achintya-7/patteo/releases/download/v0.5.0/patteo-darwin-arm64.tar.gz"
-      sha256 "fb5db27b15fcf7e6b5c8909ce294682952297cdb8d619723ec649cb16f1a9142"
+      url "https://github.com/achintya-7/patteo/releases/download/v0.6.0/patteo-darwin-arm64.tar.gz"
+      sha256 "617d2249e11fa444d654c02dd5832e8b2cddb7c266f5d97efe1aac0366adf596"
     end
     on_intel do
-      url "https://github.com/achintya-7/patteo/releases/download/v0.5.0/patteo-darwin-x64.tar.gz"
-      sha256 "c60062b7f2b779829e5d462ca9e131ea7b23ef28cf648a3734fa99ad994ced4d"
+      url "https://github.com/achintya-7/patteo/releases/download/v0.6.0/patteo-darwin-x64.tar.gz"
+      sha256 "04e1fe644d4461eeb85c6a643078ba985532e41b66782b54c5e27176aa99734f"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/achintya-7/patteo/releases/download/v0.5.0/patteo-linux-arm64.tar.gz"
-      sha256 "960ad41f1b6f3afbcc55f672a86e261693b7539fa76d544e23aecb4a980be89b"
+      url "https://github.com/achintya-7/patteo/releases/download/v0.6.0/patteo-linux-arm64.tar.gz"
+      sha256 "58fab44fcca0fc76004cd7934edd0fe668b5c4569d9cf20b388739490725c981"
     end
     on_intel do
-      url "https://github.com/achintya-7/patteo/releases/download/v0.5.0/patteo-linux-x64.tar.gz"
-      sha256 "352ec5d5f2fe272869f6c73a02ff549704db2c8f087324ea4287d04f53e3b94c"
+      url "https://github.com/achintya-7/patteo/releases/download/v0.6.0/patteo-linux-x64.tar.gz"
+      sha256 "423b4f5924362e0c3c16830025259a99792b4b83495bd75c1460e75ce38a5154"
     end
   end
 
