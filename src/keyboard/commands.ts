@@ -252,6 +252,7 @@ export const LOCAL_KEYS: { group: string; keys: string; title: string }[] = [
   { group: "Sidebar", keys: "m  right-click", title: "Menu: new agent · archive · copy path" },
   { group: "Composer", keys: "⏎  ⌥⏎ / ^J", title: "Send · new line" },
   { group: "Composer", keys: "↑ ↓", title: "Earlier / later prompt (↑ in an empty box)" },
+  { group: "Composer", keys: "@", title: "Reference a file: ↑↓ pick, tab / ⏎ complete" },
   { group: "Composer", keys: "Esc", title: "Leave the composer" },
 ];
 
