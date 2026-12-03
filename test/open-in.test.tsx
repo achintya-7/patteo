@@ -115,7 +115,8 @@ describe("the Open in dialog", () => {
       expect(frame).toContain("Branch feat/x on GitHub");
       t.mockInput.pressEnter(); // first row: VS Code
       await Bun.sleep(10);
-      expect(launched).toEqual([["open", "-a", "Visual Studio Code", "/code/patteo"]]);
+      // Whatever this platform launches, for the row that was picked.
+      expect(launched).toEqual([appLaunchArgs(process.platform, "vscode", "/code/patteo")]);
       expect(s.ui.getState().modal).toBeNull();
       t.renderer.destroy();
     } finally {
