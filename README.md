@@ -87,6 +87,7 @@ bun run build                  # single binary: dist/patteo
 | `i` | write to the agent (`Enter` sends, `Alt+Enter` adds a line, `Esc` leaves the box) |
 | `Up` | in an empty box, bring back an earlier prompt (`Up`/`Down` walk your history, which survives restarts) |
 | `m` or right-click | in the sidebar, a menu for the workspace: new agent, copy path, archive |
+| `O` | open this workspace in VS Code, Zed, Finder, or its branch/PR on GitHub |
 | `C` | open the Files / Changes / PR panel |
 | `p` | answer an agent's question or review a permission request |
 
@@ -126,6 +127,7 @@ The **Files** tab is the workspace's tree, listed by the daemon (so it works for
 - **Resize panes** by dragging the vertical dividers with the left mouse button. Sizes are remembered until Patteo exits.
 - **herdr**: run patteo in a [herdr](https://herdr.dev) pane and the pane shows up under Agents as `paseo`: working while any agent on any connected host runs, blocked while one waits for your answer or a permission, idle otherwise. Set `PATTEO_HERDR=0` to turn it off.
 - **Add a folder** (`A`) as a workspace, with shell-style `Tab` completion.
+- **Open in…** (`O`, or the row's menu): VS Code, Zed, Finder, and the workspace's pull request or branch on GitHub. A remote daemon's folder is not on your machine, so only the GitHub link is offered there.
 - **Archive a workspace**: highlight it in the sidebar and press `a`, or use **Archive a workspace…** from Ctrl-K to search the active host. Both ask before archiving.
 - **Remove a project**: highlight its sidebar header and press `a`, or use **Remove a project…** from Ctrl-K. Paseo removes the project from its registry and archives its workspaces without deleting the project folder.
 - **Many hosts** (`H`): add, rename, reconnect and switch between daemons.

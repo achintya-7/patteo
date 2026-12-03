@@ -131,6 +131,13 @@ export const COMMANDS: Command[] = [
   { id: "composer.focusEnter", title: "Write a message", group: "Agent", keys: ["return"], hidden: true, when: (c) => hasAgent(c) && c.ui.getState().focus === "main", run: focusComposer },
 
   { id: "workspace.open", title: "Add folder…", group: "Workspace", keys: ["A"], run: (c) => c.ui.actions.openModal({ kind: "addFolder" }) },
+  { id: "workspace.openIn", title: "Open workspace in…", group: "Workspace", keys: ["O"],
+    when: (c) => !!selection(c).workspace,
+    detail: (c) => selection(c).workspace?.project?.checkout?.currentBranch ?? undefined,
+    run: (c) => {
+      const { hostId, workspaceId } = selection(c);
+      if (hostId && workspaceId) c.ui.actions.openModal({ kind: "openIn", hostId, workspaceId });
+    } },
   { id: "workspace.archive", title: "Archive a workspace…", group: "Workspace", keys: [],
     when: (c) => Object.values(selection(c).host?.workspaces ?? {}).some((w) => !w.archivingAt),
     run: (c) => c.ui.actions.openModal({ kind: "archiveWorkspace" }) },
@@ -229,6 +236,8 @@ export const LOCAL_KEYS: { group: string; keys: string; title: string }[] = [
   { group: "Sidebar", keys: "↑↓ j k", title: "Move" },
   { group: "Sidebar", keys: "⏎ / Space", title: "Open workspace · fold project" },
   { group: "Sidebar", keys: "a", title: "Archive workspace / remove project…" },
+  { group: "Sidebar", keys: "f  x", title: "Favourite · hide (Ctrl-K shows hidden)" },
+  { group: "Sidebar", keys: "O", title: "Open in VS Code · Zed · Finder · GitHub…" },
   { group: "Sidebar", keys: "h l", title: "Fold / unfold" },
   { group: "Tabs", keys: "1–9  [ ]", title: "Go to tab · previous / next" },
   { group: "Tabs", keys: "`", title: "Last used tab" },

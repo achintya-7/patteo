@@ -3,7 +3,7 @@ import type { PaseoAgent, PaseoProject, PaseoWorkspace } from "@getpaseo/client"
 import type { AgentTarget, SidebarMenuTarget } from "../../stores/ui";
 import { compareWorkspaces, workspaceLabel } from "./model";
 
-export type MenuAction = "open" | "newAgent" | "copyPath" | "archive" | "toggle" | "removeProject";
+export type MenuAction = "open" | "newAgent" | "copyPath" | "openIn" | "archive" | "toggle" | "removeProject";
 
 export interface MenuItem {
   id: MenuAction;
@@ -56,6 +56,7 @@ export function menuItems(host: MenuHost, hostId: string, target: SidebarMenuTar
   return [
     { id: "open", label: "Open", hint: "⏎" },
     { id: "newAgent", label: "New agent", disabled: !w },
+    { id: "openIn", label: "Open in…", hint: "O", disabled: !w },
     { id: "copyPath", label: "Copy path", disabled: !w || !workspaceDirectory(w) },
     { id: "archive", label: "Archive…", danger: true },
   ];

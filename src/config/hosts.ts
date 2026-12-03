@@ -16,6 +16,19 @@ export interface HostsFile {
   hosts: HostConfig[];
 }
 
+/**
+ * Whether a daemon runs on this machine. Paths only exist here for a local daemon, so the
+ * "open in VS Code / Finder" actions are offered only then (URLs are fine anywhere).
+ */
+export function isLocalHostUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 /** Reads the local daemon's listen address from ~/.paseo/paseo.pid, falling back to 127.0.0.1:6767. */
 export function detectLocalDaemonUrl(home = PASEO_HOME): string {
   try {
