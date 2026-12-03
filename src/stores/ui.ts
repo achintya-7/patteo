@@ -34,6 +34,7 @@ export type Modal =
   | { kind: "removeProject" }
   | { kind: "settings"; section?: string }
   | { kind: "sidebarMenu"; hostId: string; target: SidebarMenuTarget; /** Screen cell the menu opens at. */ x: number; y: number }
+  | { kind: "openIn"; hostId: string; workspaceId: string }
   | { kind: "model" }
   | { kind: "mode" }
   | { kind: "thinking" }
