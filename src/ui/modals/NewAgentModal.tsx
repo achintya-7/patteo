@@ -161,8 +161,6 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
         if (k.name === "return" && field === "mode") return void submit();
       }
       if (k.name === "right" || k.name === "l" || k.name === "space") return cycle(1);
-    } else if (k.name === "up" && (promptRef.current?.logicalCursor.row ?? 0) === 0) {
-      return go("mode");
     }
   });
 
@@ -254,6 +252,12 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
                   { name: "return", shift: true, action: "newline" },
                   { name: "linefeed", action: "newline" },
                 ]}
+                // Clicking the editor puts the form's focus back on the prompt (#17).
+                onMouseDown={(event) => {
+                  if (event.button !== 0) return;
+                  if (busy) event.preventDefault();
+                  else go("prompt");
+                }}
                 onSubmit={() => void submit()}
               />
             </box>
