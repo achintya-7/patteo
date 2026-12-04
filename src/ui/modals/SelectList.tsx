@@ -1,6 +1,7 @@
 import { TextAttributes } from "@opentui/core";
 import { useKeyboard } from "@opentui/react";
 import { useMemo, useRef, useState } from "react";
+import type { KeyLike } from "../../keyboard/keys";
 import { useTheme } from "../../theme/theme";
 import { padEnd, truncate } from "../text";
 
@@ -59,7 +60,7 @@ export function SelectList(props: {
   /** Called as the cursor moves (live preview, e.g. themes). */
   onHighlight?: (item: ListItem) => void;
   /** Extra keys for the current item (e.g. "d" to delete); return true if handled. */
-  onKey?: (key: { name: string; ctrl: boolean; shift: boolean; sequence?: string }, item: ListItem | undefined) => boolean;
+  onKey?: (key: KeyLike, item: ListItem | undefined) => boolean;
 }) {
   const t = useTheme();
   const [query, setQuery] = useState("");

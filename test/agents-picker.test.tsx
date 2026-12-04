@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { testRender } from "@opentui/react/test-utils";
+import { AppRoot } from "../src/app-root";
 import { AppContext } from "../src/stores/context";
 import { createSessionStore } from "../src/stores/session";
 import { createSettingsStore } from "../src/stores/settings";
@@ -156,6 +157,66 @@ describe("the agents picker", () => {
       await Bun.sleep(40);
       await t.renderOnce();
       expect(t.captureCharFrame()).toContain("No agents in this workspace yet");
+    } finally {
+      t.renderer.destroy();
+    }
+  });
+
+  test("X confirms deletion of the highlighted agent without opening its tab", async () => {
+    const store = createSessionStore();
+    const ui = createUiStore();
+    const settings = createSettingsStore(DEFAULT_SETTINGS, [], { persist: false });
+    store.actions.addHost({ id: "h", label: "h", url: "ws://x/ws" });
+    store.actions.setWorkspaces("h", [{ id: "w", projectId: "p", title: "W", status: "idle" } as never]);
+    store.actions.setAgents("h", [
+      { id: "a", workspaceId: "w", status: "idle", provider: "claude", title: "Current", updatedAt: new Date().toISOString() } as never,
+      { id: "b", workspaceId: "w", status: "running", provider: "claude", title: "Extra", updatedAt: new Date().toISOString() } as never,
+    ]);
+    ui.actions.selectWorkspace("h", "w");
+    ui.actions.updateTabs("h:w", (s) => openTab(s, "a"));
+    const deleted: string[] = [];
+    const timelines: string[] = [];
+    const runtimes = {
+      get: () => ({
+        openTimeline: (id: string) => { timelines.push(id); },
+        delete: async (id: string) => {
+          deleted.push(id);
+          store.actions.removeAgent("h", id);
+        },
+      }),
+    } as never;
+    const ctx = { store, ui, settings, runtimes };
+    const openAgents = () => resolveSlash("/agents", visibleSlash(ctx))!.run(ctx);
+    await openAgents();
+    const t = await testRender(<AppRoot state={ctx} onQuit={() => {}} />, { width: 90, height: 24 });
+    try {
+      const render = async () => { await Bun.sleep(20); await t.renderOnce(); };
+      await render();
+      expect(t.captureCharFrame()).toContain("X delete");
+      t.mockInput.pressKey("x"); // lowercase x filters for Extra
+      await render();
+      expect(ui.getState().modal?.kind).toBe("agents");
+      t.mockInput.pressKey("x", { shift: true });
+      await render();
+      expect(ui.getState().modal).toMatchObject({ kind: "confirm", action: "agent.delete", payload: "b" });
+      expect(t.captureCharFrame()).toContain('"Extra" will be stopped');
+      expect(deleted).toEqual([]);
+      t.mockInput.pressEscape();
+      await render();
+      expect(ui.getState().modal).toBeNull();
+      expect(deleted).toEqual([]);
+
+      await openAgents();
+      await render();
+      t.mockInput.pressArrow("down");
+      await render();
+      t.mockInput.pressKey("x", { shift: true });
+      await render();
+      t.mockInput.pressEnter();
+      await render();
+      expect(deleted).toEqual(["b"]);
+      expect(ui.getState().tabs["h:w"]).toMatchObject({ active: "a", tabs: ["a"] });
+      expect(timelines).not.toContain("b");
     } finally {
       t.renderer.destroy();
     }

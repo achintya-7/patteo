@@ -5,6 +5,7 @@
  */
 import { isDelegatedAgent } from "@getpaseo/protocol/agent-labels";
 import type { RuntimeManager } from "../paseo/runtime-manager";
+import type { PaseoAgent } from "@getpaseo/client";
 import type { SessionStore } from "../stores/session";
 import type { SettingsStore } from "../stores/settings";
 import { tabsKey, type UiStore } from "../stores/ui";
@@ -50,19 +51,20 @@ export function selection(ctx: Pick<CommandCtx, "ui" | "store">) {
 const hasAgent = (c: CommandCtx) => !!selection(c).agent;
 
 /**
- * The confirm dialog that deletes an agent for good, shared by the X key and
- * /delete (the composer's version of the same act).
+ * Confirm deletion of the active agent or an explicitly picked agent.
  */
-export function confirmDeleteAgent(c: Pick<CommandCtx, "ui" | "store">) {
-  const { agent, agentId } = selection(c);
-  if (!agentId) return;
+export function confirmDeleteAgent(
+  c: Pick<CommandCtx, "ui" | "store">,
+  agent: Pick<PaseoAgent, "id" | "title"> | undefined = selection(c).agent,
+) {
+  if (!agent) return;
   c.ui.actions.openModal({
     kind: "confirm",
     title: "Delete agent?",
-    body: `"${agent?.title || "Untitled agent"}" will be stopped and deleted for good. There is no getting it back — pick "Archive agent…" if you might.`,
+    body: `"${agent.title || "Untitled agent"}" will be stopped and deleted for good. There is no getting it back — pick "Archive agent…" if you might.`,
     confirmLabel: "Delete",
     action: "agent.delete",
-    payload: agentId,
+    payload: agent.id,
   });
 }
 export function confirmArchiveWorkspace(c: Pick<CommandCtx, "ui" | "store">, hostId: string, workspaceId: string) {

@@ -3,8 +3,8 @@ import { isDelegatedAgent, PARENT_AGENT_ID_LABEL, PARENT_SERVER_ID_LABEL } from 
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useEffect, useMemo, useState } from "react";
 import { activeCommands, commandContext, runCommand } from "../../keyboard/dispatch";
-import { LOCAL_KEYS, selection } from "../../keyboard/commands";
-import { keyLabel } from "../../keyboard/keys";
+import { confirmDeleteAgent, LOCAL_KEYS, selection } from "../../keyboard/commands";
+import { keyLabel, matchKey } from "../../keyboard/keys";
 import { useApp } from "../../stores/context";
 import { useTheme } from "../../theme/theme";
 import { Skeleton } from "../motion/Motion";
@@ -273,7 +273,7 @@ export function ThinkingModal() {
 
 /** Filterable list of top-level agents or the active agent's direct children, newest first. */
 export function AgentsModal({ subagents = false }: { subagents?: boolean }) {
-  const { ui } = useApp();
+  const { ui, store } = useApp();
   const t = useTheme();
   const { width, height } = useTerminalDimensions();
   const { host, workspace, workspaceId, key, tabs, agents } = useSelectedWorkspace();
@@ -299,8 +299,9 @@ export function AgentsModal({ subagents = false }: { subagents?: boolean }) {
   const picker = subagents ? "Subagents" : "Agents";
   const label = subagents ? parent?.title : workspace?.title ?? workspaceId;
   const modalHeight = Math.min(20, height - 2, 6 + items.length * 2);
+  const footer = items.length ? `⏎ open as a tab · ${subagents ? "" : "X delete · "}esc close` : "esc close";
   return (
-    <Overlay title={label ? `${picker} · ${label}` : picker} width={64} height={modalHeight} footer={items.length ? "⏎ open as a tab · esc close" : "esc close"}>
+    <Overlay title={label ? `${picker} · ${label}` : picker} width={64} height={modalHeight} footer={footer}>
       {items.length === 0 ? (
         <text fg={t.subtle} wrapMode="word">{subagents ? "No subagents for this agent in this workspace." : "No agents in this workspace yet. Press n to start one."}</text>
       ) : (
@@ -310,6 +311,12 @@ export function AgentsModal({ subagents = false }: { subagents?: boolean }) {
           width={overlayInner(64, width)}
           height={Math.min(modalHeight - 2, items.length * 2 + 2)}
           placeholder={subagents ? "Search subagents" : "Search agents"}
+          onKey={(k, it) => {
+            if (subagents || !matchKey(k, "X")) return false;
+            const agent = it && host?.agents[it.id];
+            if (agent) confirmDeleteAgent({ ui, store }, agent);
+            return true;
+          }}
           onCancel={() => ui.actions.closeModal()}
           onSelect={(it) => {
             ui.actions.closeModal();
