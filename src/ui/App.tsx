@@ -1,5 +1,6 @@
 import { useTerminalDimensions } from "@opentui/react";
 import { useEffect, useRef, useState } from "react";
+import { deleteAgentTree } from "../paseo/delete-agent-tree";
 import { useApp, useSession, useSettings, useUi } from "../stores/context";
 import { tabsKey, type Modal } from "../stores/ui";
 import { useTheme } from "../theme/theme";
@@ -202,12 +203,11 @@ function useConfirmAction() {
         ui.actions.toast("Agent archived", "success");
       } else if (modal.action === "agent.delete") {
         const agentId = modal.payload as string;
-        const hostId = store.getState().activeHostId!;
-        // The daemon stops a running agent as part of deleting it, and the agent
-        // subscription drops it from the store; the tab just needs closing here.
-        await runtimes.get(hostId)!.delete(agentId);
-        const ws = ui.getState().selectedWorkspace[hostId];
-        if (ws) ui.actions.updateTabs(tabsKey(hostId, ws), (s) => closeTab(s, agentId));
+        const hostId = store.getState().activeHostId;
+        if (!hostId) throw new Error("Host unavailable");
+        await deleteAgentTree(store, runtimes, hostId, agentId, (target) => {
+          if (target.workspaceId) ui.actions.updateTabs(tabsKey(target.hostId, target.workspaceId), (s) => closeTab(s, target.agentId));
+        });
         ui.actions.toast("Agent deleted", "success");
       } else if (modal.action === "host.remove") {
         await runtimes.removeHost(modal.payload as string);

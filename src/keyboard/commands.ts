@@ -61,7 +61,7 @@ export function confirmDeleteAgent(
   c.ui.actions.openModal({
     kind: "confirm",
     title: "Delete agent?",
-    body: `"${agent.title || "Untitled agent"}" will be stopped and deleted for good. There is no getting it back — pick "Archive agent…" if you might.`,
+    body: `"${agent.title || "Untitled agent"}" will be stopped and permanently deleted along with its subagents at every depth.`,
     confirmLabel: "Delete",
     action: "agent.delete",
     payload: agent.id,

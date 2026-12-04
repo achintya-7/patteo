@@ -2,7 +2,7 @@
  * One HostRuntime per configured daemon. This (and the rest of src/paseo/) is the
  * only code that talks to @getpaseo/client, so protocol churn stays contained.
  */
-import { createPaseoApi, type PaseoAgentCreateOptions, type PaseoApi, type PaseoTerminalHandle } from "@getpaseo/client";
+import { createPaseoApi, type PaseoAgent, type PaseoAgentCreateOptions, type PaseoApi, type PaseoTerminalHandle } from "@getpaseo/client";
 import { DaemonClient, type TerminalStreamEvent } from "@getpaseo/client/internal/daemon-client";
 import type { AgentPermissionResponse } from "@getpaseo/protocol/agent-types";
 import type { HostConfig } from "../config/hosts";
@@ -318,6 +318,21 @@ export class HostRuntime {
   /** Deletes the agent for good (stopping it if it is running); archive is the undoable version. */
   delete(agentId: string) {
     return this.api.daemon.deleteAgent(agentId);
+  }
+
+  async listAgentsForDeletion() {
+    const api = this.api;
+    const agents: PaseoAgent[] = [];
+    let cursor: string | undefined;
+    do {
+      const { entries, pageInfo } = await api.agents.list({
+        filter: { includeArchived: true, includeBackground: api.daemon.supportsBackgroundWorkspaces() },
+        page: { limit: 200, cursor },
+      });
+      agents.push(...entries.map((entry) => entry.agent));
+      cursor = pageInfo.nextCursor ?? undefined;
+    } while (cursor);
+    return { agents, serverId: api.daemon.getLastServerInfoMessage()?.serverId };
   }
 
   async attachShell(
