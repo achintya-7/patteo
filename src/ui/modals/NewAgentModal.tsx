@@ -10,31 +10,11 @@ import { Skeleton, WorkingLine } from "../motion/Motion";
 import { truncate } from "../text";
 import { Overlay, overlayInner } from "./Overlay";
 import { SelectList } from "./SelectList";
-import { modelLabel, normalizeModels } from "./simple";
-
-interface ProviderInfo {
-  provider: string;
-  label: string;
-  defaultModeId?: string;
-  modes: { id: string; label: string }[];
-}
+import { modelLabel, normalizeModels, usableProviders, type ProviderInfo } from "./simple";
 
 type Field = "provider" | "model" | "mode" | "prompt";
 type Picker = "provider" | "model";
 const FIELDS: Field[] = ["provider", "model", "mode", "prompt"];
-
-/** Provider snapshot → selectable providers (enabled + ready only). */
-export function usableProviders(snapshot: unknown): ProviderInfo[] {
-  const entries = ((snapshot as { entries?: unknown[] })?.entries ?? []) as Record<string, unknown>[];
-  return entries
-    .filter((e) => e.enabled !== false && (e.status === undefined || e.status === "ready"))
-    .map((e) => ({
-      provider: String(e.provider),
-      label: String(e.label ?? e.provider),
-      defaultModeId: typeof e.defaultModeId === "string" ? e.defaultModeId : undefined,
-      modes: Array.isArray(e.modes) ? (e.modes as { id: string; label: string }[]).map((m) => ({ id: m.id, label: m.label ?? m.id })) : [],
-    }));
-}
 
 /** Where the agent goes: an explicit target (from "new agent in this folder") or the selection. */
 export function agentTarget(
