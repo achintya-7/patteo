@@ -179,6 +179,8 @@ describe("the agents picker", () => {
     const runtimes = {
       get: () => ({
         openTimeline: (id: string) => { timelines.push(id); },
+        // The delete path reads the host's agents first (it removes subagents too).
+        listAgentsForDeletion: async () => ({ agents: Object.values(store.getState().hosts.h!.agents), serverId: "h-server" }),
         delete: async (id: string) => {
           deleted.push(id);
           store.actions.removeAgent("h", id);
