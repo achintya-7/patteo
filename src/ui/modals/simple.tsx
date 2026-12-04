@@ -1,5 +1,5 @@
 import { TextAttributes } from "@opentui/core";
-import { PARENT_AGENT_ID_LABEL, PARENT_SERVER_ID_LABEL } from "@getpaseo/protocol/agent-labels";
+import { isDelegatedAgent, PARENT_AGENT_ID_LABEL, PARENT_SERVER_ID_LABEL } from "@getpaseo/protocol/agent-labels";
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { useEffect, useMemo, useState } from "react";
 import { activeCommands, commandContext, runCommand } from "../../keyboard/dispatch";
@@ -271,7 +271,7 @@ export function ThinkingModal() {
   );
 }
 
-/** The workspace's agents, newest first (the main-pane picker's list, filterable). */
+/** Filterable list of top-level agents or the active agent's direct children, newest first. */
 export function AgentsModal({ subagents = false }: { subagents?: boolean }) {
   const { ui } = useApp();
   const t = useTheme();
@@ -281,7 +281,7 @@ export function AgentsModal({ subagents = false }: { subagents?: boolean }) {
   const listed = subagents ? agents.filter((a) =>
     parent && a.id !== parent.id && a.labels?.[PARENT_AGENT_ID_LABEL] === parent.id &&
     (!host?.serverId || a.labels[PARENT_SERVER_ID_LABEL] === host.serverId),
-  ) : agents;
+  ) : agents.filter((a) => !isDelegatedAgent(a));
   const items: ListItem[] = listed.map((a) => {
     const waiting = !!a.pendingPermissions?.length;
     const status = waiting ? "waiting for input" : a.status;
