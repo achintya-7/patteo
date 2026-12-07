@@ -20,6 +20,8 @@ export interface ProjectRow {
   label: string;
   collapsed: boolean;
   workspaceCount: number;
+  /** Hidden workspaces the project still has, shown as "+N hidden". */
+  hiddenCount: number;
   /** Rolled-up status so a collapsed project still signals activity. */
   status: WorkspaceStatus | null;
 }
@@ -33,6 +35,8 @@ export interface WorkspaceRow {
   branch: string | null;
   status: WorkspaceStatus;
   pinned: boolean;
+  /** Hidden, but listed because "show hidden" is on: drawn dim. */
+  hidden: boolean;
   isWorktree: boolean;
   diff: { additions: number; deletions: number } | null;
   agents: AgentStats;
@@ -46,6 +50,9 @@ export interface SidebarInput {
   workspaces: Record<string, PaseoWorkspace>;
   agents: Record<string, PaseoAgent>;
   collapsed: Record<string, true>;
+  /** Hidden workspace keys (`${hostId}:${workspaceId}`). */
+  hidden?: Record<string, true>;
+  showHiddenWorkspaces?: boolean;
 }
 
 /** Most urgent first; used to roll workspace status up to the project. */
@@ -87,12 +94,22 @@ export function workspaceBranch(w: PaseoWorkspace): string | null {
 }
 
 export function buildSidebarRows(input: SidebarInput): SidebarRow[] {
-  const { hostId, projects, workspaces, agents, collapsed } = input;
+  const { hostId, projects, workspaces, agents, collapsed, hidden = {}, showHiddenWorkspaces = false } = input;
   const stats = agentStatsByWorkspace(agents);
+  const isHidden = (id: string) => !!hidden[`${hostId}:${id}`];
 
   const byProject = new Map<string, PaseoWorkspace[]>();
+  const hiddenByProject = new Map<string, number>();
   for (const w of Object.values(workspaces)) {
     if (w.archivingAt) continue;
+    // A hidden workspace is still the same project: count it, but only list it when asked.
+    if (isHidden(w.id)) {
+      hiddenByProject.set(w.projectId, (hiddenByProject.get(w.projectId) ?? 0) + 1);
+      if (!showHiddenWorkspaces) {
+        if (!byProject.has(w.projectId)) byProject.set(w.projectId, []);
+        continue;
+      }
+    }
     const list = byProject.get(w.projectId) ?? [];
     list.push(w);
     byProject.set(w.projectId, list);
@@ -104,7 +121,7 @@ export function buildSidebarRows(input: SidebarInput): SidebarRow[] {
     const list = (byProject.get(projectId) ?? []).sort(compareWorkspaces);
     const p = projects[projectId];
     const label = p?.projectCustomName || p?.projectDisplayName || list[0]?.projectDisplayName || projectId;
-    return { projectId, label, list, latest: list.length ? Math.max(...list.map(recency)) : 0 };
+    return { projectId, label, list, latest: list.length ? Math.max(...list.map(recency)) : 0, hiddenCount: hiddenByProject.get(projectId) ?? 0 };
   });
   // Active projects first (by latest workspace activity), then empty ones alphabetically.
   groups.sort((a, b) => b.latest - a.latest || a.label.localeCompare(b.label));
@@ -120,7 +137,8 @@ export function buildSidebarRows(input: SidebarInput): SidebarRow[] {
       projectId: g.projectId,
       label: g.label,
       collapsed: isCollapsed,
-      workspaceCount: g.list.length,
+      workspaceCount: g.list.length - (showHiddenWorkspaces ? g.hiddenCount : 0),
+      hiddenCount: g.hiddenCount,
       status: STATUS_PRIORITY.find((s) => statuses.has(s)) ?? null,
     });
     if (isCollapsed) continue;
@@ -134,6 +152,7 @@ export function buildSidebarRows(input: SidebarInput): SidebarRow[] {
         branch: workspaceBranch(w),
         status: w.status,
         pinned: !!w.pinnedAt,
+        hidden: isHidden(w.id),
         isWorktree: w.workspaceKind === "worktree",
         diff: w.diffStat ?? null,
         agents: stats.get(w.id) ?? { total: 0, running: 0, attention: 0, permissions: 0 },

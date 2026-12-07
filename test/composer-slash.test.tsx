@@ -39,8 +39,8 @@ describe("the composer's / menu", () => {
     try {
       const { t, ui } = await composerWith("/");
       try {
-        // The list is alphabetical: /agents, /delete, then /fork.
-        for (let i = 0; i < 3; i++) t.mockInput.pressArrow("down");
+        // The list is alphabetical: /agents, /btw, /delete, then /fork.
+        for (let i = 0; i < 4; i++) t.mockInput.pressArrow("down");
         await Bun.sleep(20);
         await t.renderOnce();
         expect(t.captureCharFrame()).toContain("▌/fork");

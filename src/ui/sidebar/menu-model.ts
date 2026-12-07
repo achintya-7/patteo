@@ -3,7 +3,18 @@ import type { PaseoAgent, PaseoProject, PaseoWorkspace } from "@getpaseo/client"
 import type { AgentTarget, SidebarMenuTarget } from "../../stores/ui";
 import { compareWorkspaces, workspaceLabel } from "./model";
 
-export type MenuAction = "open" | "newAgent" | "copyPath" | "openIn" | "archive" | "toggle" | "removeProject";
+export type MenuAction =
+  | "open"
+  | "newAgent"
+  | "copyPath"
+  | "openIn"
+  | "favourite"
+  | "hide"
+  | "unhide"
+  | "showHidden"
+  | "archive"
+  | "toggle"
+  | "removeProject";
 
 export interface MenuItem {
   id: MenuAction;
@@ -19,6 +30,9 @@ export interface MenuHost {
   workspaces: Record<string, PaseoWorkspace>;
   agents: Record<string, PaseoAgent>;
   collapsed: Record<string, true>;
+  /** Hidden workspace keys and whether they are listed, for the project menu's "Show N hidden". */
+  hidden?: Record<string, true>;
+  showHidden?: boolean;
 }
 
 export const workspaceDirectory = (w: PaseoWorkspace) => w.workspaceDirectory ?? w.projectRootPath ?? null;
@@ -45,10 +59,15 @@ export function menuTitle(host: Pick<MenuHost, "projects" | "workspaces">, targe
 
 export function menuItems(host: MenuHost, hostId: string, target: SidebarMenuTarget): MenuItem[] {
   const w = menuWorkspace(host, target);
+  const hidden = target.kind === "workspace" && !!host.hidden?.[`${hostId}:${target.workspaceId}`];
   if (target.kind === "project") {
     const collapsed = !!host.collapsed[`${hostId}:${target.projectId}`];
+    const hiddenHere = Object.values(host.workspaces).filter(
+      (x) => x.projectId === target.projectId && !x.archivingAt && !!host.hidden?.[`${hostId}:${x.id}`],
+    ).length;
     return [
       { id: "newAgent", label: "New agent", disabled: !w },
+      ...(hiddenHere ? [{ id: "showHidden" as const, label: host.showHidden ? "Hide hidden workspaces" : `Show ${hiddenHere} hidden` }] : []),
       { id: "toggle", label: collapsed ? "Expand" : "Collapse", hint: "h l" },
       { id: "removeProject", label: "Remove project…", danger: true },
     ];
@@ -56,8 +75,12 @@ export function menuItems(host: MenuHost, hostId: string, target: SidebarMenuTar
   return [
     { id: "open", label: "Open", hint: "⏎" },
     { id: "newAgent", label: "New agent", disabled: !w },
+    { id: "favourite", label: w?.pinnedAt ? "Unfavourite" : "Favourite", hint: "f" },
     { id: "openIn", label: "Open in…", hint: "O", disabled: !w },
     { id: "copyPath", label: "Copy path", disabled: !w || !workspaceDirectory(w) },
+    hidden
+      ? { id: "unhide" as const, label: "Show in the sidebar again" }
+      : { id: "hide" as const, label: "Hide", hint: "local only" },
     { id: "archive", label: "Archive…", danger: true },
   ];
 }

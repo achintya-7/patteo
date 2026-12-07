@@ -20,6 +20,10 @@ export function loadUiState(file = STATE_FILE): Partial<PersistedUi> {
       );
     }
     if (Array.isArray(raw.history)) out.history = raw.history.filter((h): h is string => typeof h === "string" && h.length > 0).slice(0, HISTORY_MAX);
+    if (raw.hiddenWorkspaces && typeof raw.hiddenWorkspaces === "object") {
+      out.hiddenWorkspaces = Object.fromEntries(Object.entries(raw.hiddenWorkspaces).filter(([, v]) => v === true));
+    }
+    if (typeof raw.showHiddenWorkspaces === "boolean") out.showHiddenWorkspaces = raw.showHiddenWorkspaces;
     if (typeof raw.sidebarVisible === "boolean") out.sidebarVisible = raw.sidebarVisible;
     return out;
   } catch (err) {
@@ -33,7 +37,15 @@ export function persistUiState(ui: UiStore, file = STATE_FILE, delayMs = 400): (
   let timer: ReturnType<typeof setTimeout> | null = null;
   const pick = (): PersistedUi => {
     const s = ui.getState();
-    return { collapsed: s.collapsed, selectedWorkspace: s.selectedWorkspace, tabs: s.tabs, sidebarVisible: s.sidebarVisible, history: s.history };
+    return {
+      collapsed: s.collapsed,
+      selectedWorkspace: s.selectedWorkspace,
+      tabs: s.tabs,
+      sidebarVisible: s.sidebarVisible,
+      history: s.history,
+      hiddenWorkspaces: s.hiddenWorkspaces,
+      showHiddenWorkspaces: s.showHiddenWorkspaces,
+    };
   };
   let last = JSON.stringify(pick());
   const write = () => {

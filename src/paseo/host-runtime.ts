@@ -308,6 +308,11 @@ export class HostRuntime {
     this.store.actions.removeWorkspace(this.id, workspaceId);
   }
 
+  /** Pins a workspace (the star Paseo Desktop shows); the daemon also reorders them. */
+  setPinned(workspaceId: string, pinned: boolean) {
+    return this.api.workspaces.ref(workspaceId).setPinned(pinned);
+  }
+
   async removeProject(projectId: string) {
     const { removedWorkspaceIds } = await this.api.daemon.removeProject(projectId);
     for (const id of removedWorkspaceIds) this.store.actions.removeWorkspace(this.id, id);
@@ -581,6 +586,39 @@ export class HostRuntime {
       attachments: [payload.attachment],
     });
     return handle.id;
+  }
+
+  /**
+   * A side question (/btw): the agent's conversation is forked into a throwaway agent, the
+   * question is that agent's first turn, and the fork is archived. The real conversation never
+   * sees it, and it works while that agent is busy — the fork is a separate session.
+   *
+   * The question goes in as the creation prompt: a `run()` on a fresh fork races the session
+   * loading its history attachment (it answered as if the conversation were empty).
+   */
+  async sideQuestion(agentId: string, question: string, timeoutMs = 180_000) {
+    const agent = this.store.getState().hosts[this.id]?.agents[agentId];
+    if (!agent) throw new Error("Agent not found");
+    if (!agent.workspaceId) throw new Error("This agent has no workspace to fork into");
+    const payload = await this.api.daemon.buildAgentForkContext(agentId);
+    if (!payload.attachment) throw new Error("The daemon returned no conversation to fork");
+    const handle = await this.api.workspaces.ref(agent.workspaceId).agents.create({
+      config: {
+        provider: agent.model ? `${agent.provider}/${agent.model}` : agent.provider,
+        ...(agent.currentModeId ? { modeId: agent.currentModeId } : {}),
+        ...(agent.thinkingOptionId ? { thinkingOptionId: agent.thinkingOptionId } : {}),
+        ...(agent.options ? { options: agent.options } : {}),
+      },
+      attachments: [payload.attachment],
+      prompt: question,
+    });
+    try {
+      const result = await handle.waitForFinish(timeoutMs);
+      return { status: result.status, answer: result.lastMessage, error: result.error };
+    } finally {
+      // Best effort: a fork left behind would show up in the workspace's agent count.
+      await handle.archive().catch(() => {});
+    }
   }
 
   listModels(provider: string) {

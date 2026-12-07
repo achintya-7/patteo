@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from "../src/config/settings";
 import { createUiStore } from "../src/stores/ui";
 import { AgentsModal } from "../src/ui/modals/simple";
 import { COMMANDS } from "../src/keyboard/commands";
-import { resolveSlash, visibleSlash } from "../src/ui/agent/slash";
+import { parseSlash, visibleSlash } from "../src/ui/agent/slash";
 import { openTab, previousTab } from "../src/ui/workspace/tabs-model";
 
 // The composer's /agents runs the same openModal; the modal is what it opens.
@@ -35,7 +35,7 @@ describe("the agents picker", () => {
       agent("remote", "Remote parent", "parent", { labels: { "paseo.parent-agent-id": "parent", "paseo.parent-server-id": "remote" } }),
     ]);
 
-    const slash = resolveSlash("/subagents", visibleSlash(ctx));
+    const slash = parseSlash("/subagents", visibleSlash(ctx))?.command ?? null;
     expect(slash).not.toBeNull();
     await slash!.run(ctx);
     expect(ui.getState().modal).toEqual({ kind: "subagents" });
@@ -94,7 +94,7 @@ describe("the agents picker", () => {
       ui.actions.updateTabs("h:w", (s) => ({ ...s, tabs: ["a"], active: "a" }));
       const settings = createSettingsStore(DEFAULT_SETTINGS, [], { persist: false });
       const ctx = { store, ui, runtimes: {} as never, settings, quit: () => {} };
-      const slash = resolveSlash("/agents", visibleSlash(ctx));
+      const slash = parseSlash("/agents", visibleSlash(ctx))?.command;
       expect(slash).not.toBeNull();
       await slash!.run(ctx);
       expect(ui.getState().modal).toEqual({ kind: "agents" });
@@ -188,7 +188,7 @@ describe("the agents picker", () => {
       }),
     } as never;
     const ctx = { store, ui, settings, runtimes };
-    const openAgents = () => resolveSlash("/agents", visibleSlash(ctx))!.run(ctx);
+    const openAgents = () => parseSlash("/agents", visibleSlash(ctx))!.command.run(ctx);
     await openAgents();
     const t = await testRender(<AppRoot state={ctx} onQuit={() => {}} />, { width: 90, height: 24 });
     try {
