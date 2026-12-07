@@ -27,7 +27,7 @@ const host = (extra: Record<string, unknown> = {}) => ({
 describe("sidebar menu model", () => {
   test("a workspace offers open, new agent, copy path and a danger-styled archive", () => {
     const items = menuItems(host(), "h", { kind: "workspace", workspaceId: "a" });
-    expect(items.map((i) => i.id)).toEqual(["open", "newAgent", "openIn", "copyPath", "archive"]);
+    expect(items.map((i) => i.id)).toEqual(["open", "newAgent", "favourite", "openIn", "copyPath", "hide", "archive"]);
     expect(items.find((i) => i.id === "archive")?.danger).toBe(true);
   });
 
@@ -86,7 +86,7 @@ describe("sidebar menu in the app", () => {
       expect(s.ui.getState().modal).toMatchObject({ kind: "sidebarMenu", hostId: "h", target: { kind: "workspace", workspaceId: "w1" }, x: 6, y: 4 });
       expect(t.captureCharFrame()).toContain("Copy path");
 
-      for (let i = 0; i < 4; i++) t.mockInput.pressArrow("down"); // …to "Archive…", the last row
+      for (let i = 0; i < 6; i++) t.mockInput.pressArrow("down"); // …to "Archive…", the last row
       await Bun.sleep(10);
       await t.renderOnce();
       t.mockInput.pressEnter();

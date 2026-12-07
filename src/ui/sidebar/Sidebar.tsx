@@ -12,6 +12,7 @@ import { padEnd, truncate } from "../text";
 import { placeRows, scrollToShow, type PlacedRow } from "./layout";
 import { Shimmer, Skeleton, SpinnerSpan } from "../motion/Motion";
 import type { SidebarMenuTarget } from "../../stores/ui";
+import { hideWorkspace, setFavourite, type WorkspaceCtx } from "./workspace-actions";
 
 export const SIDEBAR_MAX_WIDTH = 38;
 /** Up to 36 columns, but never more than ~40% of a narrow terminal. */
@@ -19,10 +20,12 @@ export const sidebarWidth = (terminalWidth: number) => Math.max(22, Math.min(SID
 
 export function Sidebar({ height, width }: { height: number; width: number }) {
   const t = useTheme();
-  const { ui, store } = useApp();
+  const { ui, store, runtimes } = useApp();
   const host = useActiveHost();
   const focused = useUi((s) => s.focus === "sidebar");
   const collapsed = useUi((s) => s.collapsed);
+  const hidden = useUi((s) => s.hiddenWorkspaces);
+  const showHiddenWorkspaces = useUi((s) => s.showHiddenWorkspaces);
   const cursorRaw = useUi((s) => s.cursor);
   const selected = useUi((s) => (host ? s.selectedWorkspace[host.config.id] : undefined));
 
@@ -35,9 +38,11 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
             workspaces: host.workspaces,
             agents: host.agents,
             collapsed,
+            hidden,
+            showHiddenWorkspaces,
           })
         : [],
-    [host?.config.id, host?.projects, host?.workspaces, host?.agents, collapsed],
+    [host?.config.id, host?.projects, host?.workspaces, host?.agents, collapsed, hidden, showHiddenWorkspaces],
   );
   const cursor = resolveCursor(rows, cursorRaw);
   // Key handlers read live values: several keys can arrive before React re-renders.
@@ -66,6 +71,12 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
       ui.actions.selectWorkspace(hostId, row.workspaceId);
       if (focusMain) ui.actions.setFocus("main");
     }
+  };
+
+  /** The row under the cursor's workspace, with the host the sidebar is showing. */
+  const withRow = (row: SidebarRow, fn: (ctx: WorkspaceCtx, workspaceId: string) => void) => {
+    const hostId = store.getState().activeHostId;
+    if (hostId && row.kind === "workspace") fn({ ui, store, runtimes, hostId }, row.workspaceId);
   };
 
   const targetOf = (row: SidebarRow): SidebarMenuTarget =>
@@ -110,6 +121,10 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
         return ui.actions.setCursor(rows[0]?.key ?? null);
       case "end":
         return ui.actions.setCursor(rows.at(-1)?.key ?? null);
+      case "f":
+        return row && withRow(row, setFavourite);
+      case "x":
+        return row && withRow(row, hideWorkspace);
       case "m": {
         const at = placed.find((p) => p.row.key === cursor);
         return row && at && openMenu(row, 3, 3 + at.top - nextScroll + (at.gapBefore ? 1 : 0) + at.height);
@@ -227,9 +242,10 @@ function Row(props: {
 
   if (row.kind === "project") {
     const empty = row.workspaceCount === 0;
-    const caret = empty ? " " : row.collapsed ? "▸" : "▾";
+    const caret = empty && !row.hiddenCount ? " " : row.collapsed ? "▸" : "▾";
     const roll = row.collapsed ? workspaceStatusGlyph(row.status, t) : null;
-    const suffix = row.collapsed && !empty ? `${row.workspaceCount}` : "";
+    const count = row.collapsed && !empty ? `${row.workspaceCount}` : "";
+    const suffix = row.hiddenCount ? `${count}${count ? " " : ""}+${row.hiddenCount}h` : count;
     const labelWidth = Math.max(4, width - 2 - suffix.length - (roll?.glyph.trim() ? 2 : 0) - 1);
     const bg = isCursor && focused ? t.element : undefined;
     return (
@@ -257,7 +273,7 @@ function Row(props: {
   const agents = row.agents.total === 0 ? "no agents" : `${row.agents.total} agent${row.agents.total === 1 ? "" : "s"}`;
   const meta = [row.branch ? `⑂ ${row.branch}` : row.isWorktree ? "worktree" : null, agents].filter(Boolean).join(" · ");
   const warn = row.agents.permissions > 0 ? `⚠ ${row.agents.permissions} waiting` : "";
-  const textWidth = Math.max(4, width - 4);
+  const textWidth = Math.max(4, width - 4 - (row.pinned ? 2 : 0));
   return (
     <box flexDirection="column" flexShrink={0} backgroundColor={bg} onMouseDown={props.onMouse}>
       <text>
@@ -265,7 +281,8 @@ function Row(props: {
         <span>{" "}</span>
         {row.status === "running" ? <SpinnerSpan color={glyph.color} /> : <span fg={glyph.color}>{glyph.glyph}</span>}
         <span>{" "}</span>
-        <span fg={isSelected ? t.text : t.muted} attributes={isSelected ? TextAttributes.BOLD : TextAttributes.NONE}>
+        {row.pinned ? <span fg={t.warning}>{"★ "}</span> : null}
+        <span fg={row.hidden ? t.subtle : isSelected ? t.text : t.muted} attributes={isSelected ? TextAttributes.BOLD : TextAttributes.NONE}>
           {padEnd(truncate(row.label, textWidth), textWidth)}
         </span>
       </text>

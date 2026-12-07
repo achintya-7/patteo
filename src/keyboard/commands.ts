@@ -10,6 +10,7 @@ import type { SessionStore } from "../stores/session";
 import type { SettingsStore } from "../stores/settings";
 import { tabsKey, type UiStore } from "../stores/ui";
 import { workspaceLabel } from "../ui/sidebar/model";
+import { hideWorkspace, setFavourite } from "../ui/sidebar/workspace-actions";
 
 export interface CommandCtx {
   ui: UiStore;
@@ -141,6 +142,22 @@ export const COMMANDS: Command[] = [
       const { hostId, workspaceId } = selection(c);
       if (hostId && workspaceId) c.ui.actions.openModal({ kind: "openIn", hostId, workspaceId });
     } },
+  { id: "workspace.favourite", title: "Favourite / unfavourite this workspace", group: "Workspace", keys: [],
+    when: (c) => !!selection(c).workspace,
+    run: (c) => {
+      const { hostId, workspaceId } = selection(c);
+      if (hostId && workspaceId) setFavourite({ ui: c.ui, store: c.store, runtimes: c.runtimes, hostId }, workspaceId);
+    } },
+  { id: "workspace.hide", title: "Hide this workspace from the sidebar", group: "Workspace", keys: [],
+    when: (c) => !!selection(c).workspace,
+    run: (c) => {
+      const { hostId, workspaceId } = selection(c);
+      if (hostId && workspaceId) hideWorkspace({ ui: c.ui, store: c.store, runtimes: c.runtimes, hostId }, workspaceId);
+    } },
+  { id: "workspace.hidden.toggle", title: "Show hidden workspaces", group: "Workspace", keys: [],
+    when: (c) => Object.keys(c.ui.getState().hiddenWorkspaces).length > 0,
+    detail: (c) => (c.ui.getState().showHiddenWorkspaces ? "on" : "off"),
+    run: (c) => c.ui.actions.toggleHiddenWorkspaces() },
   { id: "workspace.archive", title: "Archive a workspace…", group: "Workspace", keys: [],
     when: (c) => Object.values(selection(c).host?.workspaces ?? {}).some((w) => !w.archivingAt),
     run: (c) => c.ui.actions.openModal({ kind: "archiveWorkspace" }) },

@@ -8,6 +8,7 @@ import { copyForUser } from "../../util/clipboard";
 import { padEnd, truncate } from "../text";
 import { confirmArchiveWorkspace, confirmRemoveProject } from "../../keyboard/commands";
 import { menuAgentTarget, menuItems, menuTitle, menuWorkspace, type MenuAction, type MenuItem } from "./menu-model";
+import { hideWorkspace, setFavourite } from "./workspace-actions";
 
 /** The menu opens at the click; keep it on screen. */
 export function menuPlacement(x: number, y: number, width: number, height: number, term: { width: number; height: number }) {
@@ -20,12 +21,14 @@ export function menuPlacement(x: number, y: number, width: number, height: numbe
 /** Right-click (or `m`) menu for a sidebar row: open, new agent, copy path, archive. */
 export function SidebarMenu({ hostId, target, x, y }: { hostId: string; target: SidebarMenuTarget; x: number; y: number }) {
   const t = useTheme();
-  const { ui, store } = useApp();
+  const { ui, store, runtimes } = useApp();
   const term = useTerminalDimensions();
   const renderer = useRenderer();
   const host = useSession((s) => s.hosts[hostId]);
   const collapsed = useUi((s) => s.collapsed);
-  const items = host ? menuItems({ ...host, collapsed }, hostId, target) : [];
+  const hidden = useUi((s) => s.hiddenWorkspaces);
+  const showHidden = useUi((s) => s.showHiddenWorkspaces);
+  const items = host ? menuItems({ ...host, collapsed, hidden, showHidden }, hostId, target) : [];
   const title = host ? menuTitle(host, target) : "";
   const [cursor, show] = useState(() => Math.max(0, items.findIndex((i) => !i.disabled)));
   // Keys can arrive faster than React re-renders, so the cursor lives in a ref too.
@@ -59,6 +62,19 @@ export function SidebarMenu({ hostId, target, x, y }: { hostId: string; target: 
       }
       case "openIn":
         if (target.kind === "workspace") ui.actions.openModal({ kind: "openIn", hostId, workspaceId: target.workspaceId });
+        return;
+      case "favourite":
+        if (w) setFavourite({ ui, store, runtimes, hostId }, w.id);
+        return;
+      case "hide": {
+        if (target.kind === "workspace") hideWorkspace({ ui, store, runtimes, hostId }, target.workspaceId);
+        return;
+      }
+      case "unhide":
+        if (target.kind === "workspace") ui.actions.showWorkspace(`${hostId}:${target.workspaceId}`);
+        return;
+      case "showHidden":
+        ui.actions.toggleHiddenWorkspaces();
         return;
       case "copyPath": {
         const dir = w?.workspaceDirectory ?? w?.projectRootPath;
