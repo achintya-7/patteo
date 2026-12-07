@@ -13,9 +13,9 @@ import { createUiStore } from "../src/stores/ui";
 import { App } from "../src/ui/App";
 import { SLASH_COMMANDS, parseSlash, visibleSlash } from "../src/ui/agent/slash";
 import { buildSidebarRows } from "../src/ui/sidebar/model";
-import { BtwModal, wrapText } from "../src/ui/modals/BtwModal";
 import { menuItems } from "../src/ui/sidebar/menu-model";
 import { hideWorkspace, setFavourite } from "../src/ui/sidebar/workspace-actions";
+import { sendSideChat } from "../src/ui/btw/side-chat";
 
 const ws = (id: string, extra: Record<string, unknown> = {}) =>
   ({ id, projectId: "p", projectDisplayName: "proj", name: id, title: id, status: "done", workspaceKind: "local_checkout",
@@ -162,13 +162,7 @@ describe("hidden workspaces", () => {
 });
 
 describe("/btw", () => {
-  test("wrapping never loops, even at widths a terminal cannot really show", () => {
-    expect(wrapText("one two", 0).join("")).toBe("onetwo"); // clamped to width 1
-    expect(wrapText("abcdef", 3)).toEqual(["abc", "def"]);
-    expect(wrapText("a\n\nb", 10)).toEqual(["a", "", "b"]);
-  });
-
-  test("asks a fork, shows the answer, and leaves the conversation alone", async () => {
+  function withAgent(extra: { openSideChat?: (id: string, q: string) => Promise<string>; send?: (id: string, t: string) => Promise<void> } = {}) {
     const store = createSessionStore();
     store.actions.addHost({ id: "h", label: "h", url: "ws://x/ws" });
     store.actions.setActiveHost("h");
@@ -177,58 +171,40 @@ describe("/btw", () => {
     const ui = createUiStore();
     ui.actions.selectWorkspace("h", "w");
     ui.actions.updateTabs("h:w", (s) => ({ ...s, tabs: ["a"], active: "a" }));
-    const asked: string[] = [];
-    const runtimes = { get: () => ({ sideQuestion: async (_id: string, q: string) => { asked.push(q); return { status: "idle", answer: "Auth lives in src/auth.ts.", error: null }; } }) } as never;
-    const ctx = { ui, store, runtimes };
+    const calls = { open: [] as string[], sent: [] as [string, string][] };
+    const runtimes = {
+      get: () => ({
+        openSideChat: async (_id: string, q: string) => { calls.open.push(q); return extra.openSideChat ? extra.openSideChat(_id, q) : "fork-1"; },
+        send: async (id: string, t: string) => { calls.sent.push([id, t]); if (extra.send) await extra.send(id, t); },
+      }),
+    } as never;
+    return { store, ui, runtimes, calls };
+  }
+
+  test("/btw <question> opens the side chat and asks there", async () => {
+    const s = withAgent();
     const btw = SLASH_COMMANDS.find((c) => c.name === "btw")!;
-    expect(btw.when!(ctx as never)).toBe(true);
-    await btw.run(ctx as never, "where is auth?");
-    expect(asked).toEqual(["where is auth?"]);
-    expect(ui.getState().modal).toEqual({ kind: "btw", question: "where is auth?", status: "done", answer: "Auth lives in src/auth.ts." });
-    expect(ui.getState().drafts["h:a"]).toBeUndefined(); // not added to the conversation
+    expect(btw.when!({ ui: s.ui, store: s.store, runtimes: s.runtimes } as never)).toBe(true);
+    await btw.run({ ui: s.ui, store: s.store, runtimes: s.runtimes } as never, "where is auth?");
+    expect(s.calls.open).toEqual(["where is auth?"]);
+    expect(s.ui.getState().btwOpen).toBe(true);
+    expect(s.ui.getState().focus).toBe("btw");
+    expect(s.ui.getState().btwSessions["h:a"]).toEqual({ hostId: "h", agentId: "fork-1" });
+    expect(s.ui.getState().drafts["h:a"]).toBeUndefined(); // the agent's own conversation is untouched
   });
 
-  test("no question: says how to use it and asks nothing", async () => {
-    const store = createSessionStore();
-    store.actions.addHost({ id: "h", label: "h", url: "ws://x/ws" });
-    store.actions.setActiveHost("h");
-    store.actions.setAgents("h", [{ id: "a", status: "idle", cwd: "/r", workspaceId: "w", updatedAt: new Date().toISOString(), title: "A" } as never]);
-    store.actions.setWorkspaces("h", [ws("w")]);
-    const ui = createUiStore();
-    ui.actions.selectWorkspace("h", "w");
-    ui.actions.updateTabs("h:w", (s) => ({ ...s, tabs: ["a"], active: "a" }));
-    let called = 0;
-    const runtimes = { get: () => ({ sideQuestion: async () => { called++; return {}; } }) } as never;
-    await SLASH_COMMANDS.find((c) => c.name === "btw")!.run({ ui, store, runtimes } as never, "  ");
-    expect(called).toBe(0);
-    expect(ui.getState().modal).toBeNull();
-    expect(ui.getState().toasts.at(-1)?.text).toBe("Usage: /btw <question>");
+  test("/btw with no question just opens the pane", async () => {
+    const s = withAgent();
+    await SLASH_COMMANDS.find((c) => c.name === "btw")!.run({ ui: s.ui, store: s.store, runtimes: s.runtimes } as never, "  ");
+    expect(s.calls.open).toEqual([]);
+    expect(s.ui.getState().btwOpen).toBe(true);
   });
 
-  test("the modal wraps a long answer, asks with a question, then shows it", async () => {
-    const origError = console.error;
-    console.error = () => {};
-    try {
-      const ui = createUiStore();
-      const store = createSessionStore();
-      const settings = createSettingsStore(DEFAULT_SETTINGS, [], { persist: false });
-      const long = "Auth lives in src/auth.ts. ".repeat(12);
-      const t = await testRender(
-        <AppContext.Provider value={{ ui, store, runtimes: { get: () => ({}) } as never, settings }}>
-          <BtwModal question="where is auth?" status="done" answer={long} />
-        </AppContext.Provider>,
-        { width: 100, height: 24 },
-      );
-      await t.renderOnce();
-      const frame = t.captureCharFrame();
-      expect(frame).toContain("where is auth?");
-      expect(frame).toContain("Auth lives in src/auth.ts.");
-      t.mockInput.pressEscape();
-      await Bun.sleep(10);
-      expect(ui.getState().modal).toBeNull();
-      t.renderer.destroy();
-    } finally {
-      console.error = origError;
-    }
+  test("a follow-up goes to the same fork, not a new one", async () => {
+    const s = withAgent();
+    await sendSideChat({ ui: s.ui, runtimes: s.runtimes }, { hostId: "h", agentId: "a", text: "first" });
+    await sendSideChat({ ui: s.ui, runtimes: s.runtimes }, { hostId: "h", agentId: "a", text: "second" });
+    expect(s.calls.open).toEqual(["first"]);
+    expect(s.calls.sent).toEqual([["fork-1", "second"]]);
   });
 });

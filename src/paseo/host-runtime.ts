@@ -594,14 +594,14 @@ export class HostRuntime {
   }
 
   /**
-   * A side question (/btw): the agent's conversation is forked into a throwaway agent, the
-   * question is that agent's first turn, and the fork is archived. The real conversation never
-   * sees it, and it works while that agent is busy — the fork is a separate session.
+   * Starts a side conversation: the agent's conversation is forked, and `question` is the
+   * fork's first turn. The fork is left running so the user can ask more, and the real
+   * conversation never sees any of it.
    *
    * The question goes in as the creation prompt: a `run()` on a fresh fork races the session
    * loading its history attachment (it answered as if the conversation were empty).
    */
-  async sideQuestion(agentId: string, question: string, timeoutMs = 180_000) {
+  async openSideChat(agentId: string, question: string): Promise<string> {
     const agent = this.store.getState().hosts[this.id]?.agents[agentId];
     if (!agent) throw new Error("Agent not found");
     if (!agent.workspaceId) throw new Error("This agent has no workspace to fork into");
@@ -617,13 +617,12 @@ export class HostRuntime {
       attachments: [payload.attachment],
       prompt: question,
     });
-    try {
-      const result = await handle.waitForFinish(timeoutMs);
-      return { status: result.status, answer: result.lastMessage, error: result.error };
-    } finally {
-      // Best effort: a fork left behind would show up in the workspace's agent count.
-      await handle.archive().catch(() => {});
-    }
+    return handle.id;
+  }
+
+  /** Ends a side conversation by archiving its fork. */
+  endSideChat(agentId: string) {
+    return this.api.agents.ref(agentId).archive();
   }
 
   listModels(provider: string) {
