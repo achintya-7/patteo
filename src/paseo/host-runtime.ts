@@ -308,6 +308,11 @@ export class HostRuntime {
     this.store.actions.removeWorkspace(this.id, workspaceId);
   }
 
+  /** Renames a workspace (its tab title); null goes back to the daemon's own name. */
+  setWorkspaceTitle(workspaceId: string, title: string | null) {
+    return this.api.workspaces.ref(workspaceId).setTitle(title);
+  }
+
   /** Pins a workspace (the star Paseo Desktop shows); the daemon also reorders them. */
   setPinned(workspaceId: string, pinned: boolean) {
     return this.api.workspaces.ref(workspaceId).setPinned(pinned);

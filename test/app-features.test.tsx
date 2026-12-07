@@ -45,6 +45,11 @@ describe("keyboard routing", () => {
     ui.actions.selectWorkspace("h", "w");
     ui.actions.updateTabs("h:w", (s) => ({ ...s, tabs: ["a"], active: "a" }));
     installDispatcher({ ui, store, runtimes: { get: () => ({}) } as never, settings: createSettingsStore(DEFAULT_SETTINGS, [], { persist: false }), quit: () => {} });
+    // In the sidebar X archives the workspace under the cursor, so the agent command yields there.
+    ui.actions.setFocus("sidebar");
+    expect(dispatchGlobal(key("x", { shift: true }))).toBe(false);
+    expect(ui.getState().modal).toBeNull();
+    ui.actions.setFocus("main");
     expect(dispatchGlobal(key("x", { shift: true }))).toBe(true);
     const modal = ui.getState().modal as Extract<import("../src/stores/ui").Modal, { kind: "confirm" }>;
     expect(modal?.kind).toBe("confirm");

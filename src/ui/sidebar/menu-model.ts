@@ -8,6 +8,7 @@ export type MenuAction =
   | "newAgent"
   | "copyPath"
   | "openIn"
+  | "rename"
   | "favourite"
   | "hide"
   | "unhide"
@@ -77,6 +78,7 @@ export function menuItems(host: MenuHost, hostId: string, target: SidebarMenuTar
     { id: "newAgent", label: "New agent", disabled: !w },
     { id: "favourite", label: w?.pinnedAt ? "Unfavourite" : "Favourite", hint: "f" },
     { id: "openIn", label: "Open in…", hint: "O", disabled: !w },
+    { id: "rename", label: "Rename…", disabled: !w },
     { id: "copyPath", label: "Copy path", disabled: !w || !workspaceDirectory(w) },
     hidden
       ? { id: "unhide" as const, label: "Show in the sidebar again" }

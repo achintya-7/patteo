@@ -60,6 +60,9 @@ export function SidebarMenu({ hostId, target, x, y }: { hostId: string; target: 
         ui.actions.openModal({ kind: "newAgent", target: where });
         return;
       }
+      case "rename":
+        if (target.kind === "workspace") ui.actions.openModal({ kind: "renameWorkspace", hostId, workspaceId: target.workspaceId });
+        return;
       case "openIn":
         if (target.kind === "workspace") ui.actions.openModal({ kind: "openIn", hostId, workspaceId: target.workspaceId });
         return;

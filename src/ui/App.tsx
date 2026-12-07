@@ -8,6 +8,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { ExplorerPanel, PANEL_MIN_TERM_WIDTH, panelWidth } from "./explorer/ExplorerPanel";
 import { AddFolderModal } from "./modals/AddFolderModal";
 import { OpenInModal } from "./modals/OpenInModal";
+import { RenameWorkspaceModal } from "./modals/RenameWorkspaceModal";
 import { BtwModal } from "./modals/BtwModal";
 import { ArchiveWorkspaceModal } from "./modals/ArchiveWorkspaceModal";
 import { AddHostModal, EditHostModal, HostsModal } from "./modals/HostsModals";
@@ -163,6 +164,8 @@ function ModalLayer() {
       return <ArchiveWorkspaceModal projects />;
     case "settings":
       return <SettingsModal initialSection={modal.section} />;
+    case "renameWorkspace":
+      return <RenameWorkspaceModal hostId={modal.hostId} workspaceId={modal.workspaceId} />;
     case "openIn":
       return <OpenInModal hostId={modal.hostId} workspaceId={modal.workspaceId} />;
     case "btw":
