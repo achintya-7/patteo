@@ -132,7 +132,8 @@ The **Files** tab is the workspace's tree, listed by the daemon (so it works for
 - **Open in…** (`O`, or the row's menu): VS Code, Zed, Finder, and the workspace's pull request or branch on GitHub. A remote daemon's folder is not on your machine, so only the GitHub link is offered there.
 - **Favourites**: `f` in the sidebar (or the row's menu) pins a workspace; pinned ones sort first with a `★`. It is the daemon's pin, so Paseo Desktop shows the same star.
 - **Hide a workspace**: `x` in the sidebar (or the row's menu) takes it out of the list, locally, without touching the daemon. The project header counts what is hidden (`+1h`); **Ctrl-K → Show hidden workspaces** lists them again, dimmed.
-- **Archive a workspace**: highlight it in the sidebar and press `a`, or use **Archive a workspace…** from Ctrl-K to search the active host. Both ask before archiving.
+- **Archive a workspace**: highlight it in the sidebar and press `X` (or `a`), use **Archive a workspace…** from Ctrl-K, or the row's right-click menu. All ask before archiving. Outside the sidebar `X` is still "delete this agent".
+- **Rename a workspace**: **Rename…** in the row's right-click menu, or **Ctrl-K → Rename this workspace…**. An empty name goes back to the daemon's own.
 - **Remove a project**: highlight its sidebar header and press `a`, or use **Remove a project…** from Ctrl-K. Paseo removes the project from its registry and archives its workspaces without deleting the project folder.
 - **Many hosts** (`H`): add, rename, reconnect and switch between daemons.
 - **Live conversation** with markdown, code blocks, tables and mermaid diagrams, and the agent's activity folded into one quiet line (`e` expands it).

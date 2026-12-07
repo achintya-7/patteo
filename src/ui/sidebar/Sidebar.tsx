@@ -124,6 +124,8 @@ export function Sidebar({ height, width }: { height: number; width: number }) {
       case "f":
         return row && withRow(row, setFavourite);
       case "x":
+        // X (shift) archives — the a key's confirm; plain x hides it from the list.
+        if (k.shift) return row?.kind === "workspace" && row && confirmArchiveWorkspace({ ui, store }, hostId, row.workspaceId);
         return row && withRow(row, hideWorkspace);
       case "m": {
         const at = placed.find((p) => p.row.key === cursor);

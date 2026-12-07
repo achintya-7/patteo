@@ -142,6 +142,13 @@ export const COMMANDS: Command[] = [
       const { hostId, workspaceId } = selection(c);
       if (hostId && workspaceId) c.ui.actions.openModal({ kind: "openIn", hostId, workspaceId });
     } },
+  { id: "workspace.rename", title: "Rename this workspace…", group: "Workspace", keys: [],
+    when: (c) => !!selection(c).workspace,
+    detail: (c) => selection(c).workspace?.title ?? undefined,
+    run: (c) => {
+      const { hostId, workspaceId } = selection(c);
+      if (hostId && workspaceId) c.ui.actions.openModal({ kind: "renameWorkspace", hostId, workspaceId });
+    } },
   { id: "workspace.favourite", title: "Favourite / unfavourite this workspace", group: "Workspace", keys: [],
     when: (c) => !!selection(c).workspace,
     run: (c) => {
@@ -233,7 +240,10 @@ export const COMMANDS: Command[] = [
     const { agent, agentId } = selection(c);
     c.ui.actions.openModal({ kind: "confirm", title: "Archive agent?", body: `"${agent?.title || "Untitled agent"}" will be archived and its tab closed. You can still find it in Paseo Desktop.`, confirmLabel: "Archive", action: "agent.archive", payload: agentId });
   } },
-  { id: "agent.delete", title: "Delete agent…", group: "Agent", keys: ["X"], when: hasAgent, run: confirmDeleteAgent },
+  // In the sidebar X archives the workspace under the cursor (see Sidebar), so it must not
+  // also mean "delete this agent" there.
+  { id: "agent.delete", title: "Delete agent…", group: "Agent", keys: ["X"],
+    when: (c) => hasAgent(c) && c.ui.getState().focus !== "sidebar", run: confirmDeleteAgent },
 
   { id: "hosts.open", title: "Switch host…", group: "Hosts", keys: ["H"], run: (c) => c.ui.actions.openModal({ kind: "hosts" }) },
   { id: "hosts.add", title: "Add host…", group: "Hosts", keys: [], run: (c) => c.ui.actions.openModal({ kind: "addHost" }) },
@@ -256,6 +266,7 @@ export const LOCAL_KEYS: { group: string; keys: string; title: string }[] = [
   { group: "Sidebar", keys: "↑↓ j k", title: "Move" },
   { group: "Sidebar", keys: "⏎ / Space", title: "Open workspace · fold project" },
   { group: "Sidebar", keys: "a", title: "Archive workspace / remove project…" },
+  { group: "Sidebar", keys: "X  a", title: "Archive the workspace…" },
   { group: "Sidebar", keys: "f  x", title: "Favourite · hide (Ctrl-K shows hidden)" },
   { group: "Sidebar", keys: "O", title: "Open in VS Code · Zed · Finder · GitHub…" },
   { group: "Sidebar", keys: "h l", title: "Fold / unfold" },

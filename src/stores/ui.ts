@@ -35,6 +35,7 @@ export type Modal =
   | { kind: "settings"; section?: string }
   | { kind: "sidebarMenu"; hostId: string; target: SidebarMenuTarget; /** Screen cell the menu opens at. */ x: number; y: number }
   | { kind: "openIn"; hostId: string; workspaceId: string }
+  | { kind: "renameWorkspace"; hostId: string; workspaceId: string }
   | { kind: "btw"; question: string; status: "asking" | "done"; answer?: string }
   | { kind: "model" }
   | { kind: "mode" }
