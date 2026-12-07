@@ -123,7 +123,7 @@ The **Files** tab is the workspace's tree, listed by the daemon (so it works for
 ### And the rest
 
 - **Slash commands** in the composer: `/fork` to branch the conversation into a new tab, `/btw <question>` to ask something beside the conversation, `/stop`, `/new`, `/model`, `/mode`, `/thinking`, `/settings`.
-- **`/btw`**: like Claude Code's side question. The agent's conversation is forked into a throwaway copy, the question is run there, and the copy is archived, so the answer never enters the real conversation and it works while the agent is busy.
+- **Side chat (`/btw`, or `B`)**: a chat window on the left of the conversation. It runs on a copy forked from this agent, so nothing you ask lands in the real conversation and the agent keeps working; you can keep asking follow-ups there without leaving. `B` hides and shows it (the fork stays alive), `Esc` goes back to the conversation, and **Ctrl-K → End the side chat** archives the fork.
 - **Subagents**: run `/subagents` or choose **Subagents…** from Ctrl-K. Pick a child in the current workspace to open its live conversation. Press backtick to return to the previous tab.
 - **Terminal**: press F2 or choose **Toggle terminal** from Ctrl-K. It opens on the far right at half the chat pane’s width before opening, subject to minimum pane widths. Hide and reopen it without stopping the shell. Set `"terminalShell": "zsh"` in `config.json` to use another executable; otherwise the host chooses its default shell.
 - **Resize panes** by dragging the vertical dividers with the left mouse button. Sizes are remembered until Patteo exits.

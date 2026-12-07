@@ -9,7 +9,6 @@ import { ExplorerPanel, PANEL_MIN_TERM_WIDTH, panelWidth } from "./explorer/Expl
 import { AddFolderModal } from "./modals/AddFolderModal";
 import { OpenInModal } from "./modals/OpenInModal";
 import { RenameWorkspaceModal } from "./modals/RenameWorkspaceModal";
-import { BtwModal } from "./modals/BtwModal";
 import { ArchiveWorkspaceModal } from "./modals/ArchiveWorkspaceModal";
 import { AddHostModal, EditHostModal, HostsModal } from "./modals/HostsModals";
 import { NewAgentModal } from "./modals/NewAgentModal";
@@ -24,6 +23,7 @@ import { useSelectedWorkspace } from "./workspace/use-workspace";
 import { closeTab } from "./workspace/tabs-model";
 import { WorkspacePane } from "./workspace/WorkspacePane";
 import { TerminalPane } from "./workspace/TerminalPane";
+import { BtwPane } from "./btw/BtwPane";
 
 const SIDEBAR_SIZES = { narrow: 28, normal: 38, wide: 48 } as const;
 const MAIN_MIN = 20;
@@ -65,9 +65,14 @@ export function App() {
   const sidebarVisible = useUi((s) => s.sidebarVisible);
   const panelOpen = useUi((s) => s.panelOpen);
   const terminalOpen = useUi((s) => s.terminalOpen);
+  const btwOpen = useUi((s) => s.btwOpen);
   const size = useSettings((s) => s.settings.sidebar);
   const panelSide = useSettings((s) => s.settings.panelSide);
   const { hostId, workspaceId } = useSelectedWorkspace();
+  const btwAgentId = useUi((s) => {
+    const key = hostId && workspaceId ? tabsKey(hostId, workspaceId) : null;
+    return key ? (s.tabs[key]?.active ?? null) : null;
+  });
   const [sidebarWidthOverride, setSidebarWidth] = useState<number>();
   const [explorerWidthOverride, setExplorerWidth] = useState<number>();
   const [terminalWidthOverride, setTerminalWidth] = useState<number>();
@@ -87,11 +92,17 @@ export function App() {
     const mainCols = available - sidebarCols - panelCols - Number(showSidebar) - Number(showPanel);
     return { narrowSidebar, showSidebar, showPanel, leftBudget, sidebarCols, panelCols, mainCols };
   };
+  // The side chat sits left of the conversation, like the panel but on the chat's own side.
+  const btwCols = btwOpen && hostId && btwAgentId && width >= 90
+    ? clampWidth(Math.floor(width * 0.36), 32, 56)
+    : 0;
   const terminalCols = terminalOpen
     ? clampWidth(terminalWidthOverride ?? Math.floor(layoutChat(width).mainCols / 2), TERMINAL_MIN, Math.max(0, width - MAIN_MIN - 1))
     : 0;
   const leftWidth = width - terminalCols - Number(terminalCols > 0);
-  const { narrowSidebar, showSidebar, showPanel, leftBudget, sidebarCols, panelCols, mainCols } = layoutChat(leftWidth);
+  const { narrowSidebar, showSidebar, showPanel, leftBudget, sidebarCols, panelCols, mainCols } = layoutChat(
+    leftWidth - (btwCols ? btwCols + 1 : 0),
+  );
   const panelDivider = showPanel ? (
     <Divider name="explorer" width={panelCols} min={explorerMin} max={leftBudget - sidebarCols}
       grow={panelSide === "left" ? 1 : -1} onResize={setExplorerWidth} />
@@ -111,6 +122,14 @@ export function App() {
           {showSidebar ? <Divider name="sidebar" width={sidebarCols} min={narrowSidebar} max={leftBudget - panelCols} grow={1} onResize={setSidebarWidth} /> : null}
           {panelSide === "left" ? panel : null}
           {panelSide === "left" ? panelDivider : null}
+          {btwCols > 0 ? (
+            <>
+              <ErrorBoundary label="Side chat" resetKey={`${hostId}:${btwAgentId}`}>
+                <BtwPane width={btwCols} height={bodyHeight} />
+              </ErrorBoundary>
+              <Divider name="btw" width={btwCols} min={32} max={Math.max(32, leftWidth - 24)} grow={1} onResize={() => {}} />
+            </>
+          ) : null}
           <ErrorBoundary label="Main pane">
             <WorkspacePane width={Math.max(1, mainCols)} height={bodyHeight} />
           </ErrorBoundary>
@@ -168,8 +187,6 @@ function ModalLayer() {
       return <RenameWorkspaceModal hostId={modal.hostId} workspaceId={modal.workspaceId} />;
     case "openIn":
       return <OpenInModal hostId={modal.hostId} workspaceId={modal.workspaceId} />;
-    case "btw":
-      return <BtwModal question={modal.question} status={modal.status} answer={modal.answer} />;
     case "sidebarMenu":
       return <SidebarMenu hostId={modal.hostId} target={modal.target} x={modal.x} y={modal.y} />;
     case "mode":

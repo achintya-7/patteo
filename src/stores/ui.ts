@@ -11,7 +11,13 @@ export interface AgentTarget {
   label: string;
 }
 
-export type FocusArea = "sidebar" | "panel" | "main" | "composer" | "terminal";
+export type FocusArea = "sidebar" | "panel" | "main" | "composer" | "terminal" | "btw";
+
+/** The throwaway agent holding one side conversation (keyed by the agent it was forked from). */
+export interface BtwSession {
+  hostId: string;
+  agentId: string;
+}
 
 /** Tabs of the right-hand panel: the file tree, the changes (as per the PR), the PR itself. */
 export type PanelTab = "files" | "changes" | "pr";
@@ -36,7 +42,6 @@ export type Modal =
   | { kind: "sidebarMenu"; hostId: string; target: SidebarMenuTarget; /** Screen cell the menu opens at. */ x: number; y: number }
   | { kind: "openIn"; hostId: string; workspaceId: string }
   | { kind: "renameWorkspace"; hostId: string; workspaceId: string }
-  | { kind: "btw"; question: string; status: "asking" | "done"; answer?: string }
   | { kind: "model" }
   | { kind: "mode" }
   | { kind: "thinking" }
@@ -72,6 +77,12 @@ export interface UiState {
   /** The Files / Changes / PR panel is showing. */
   panelOpen: boolean;
   terminalOpen: boolean;
+  /** The side conversation ("/btw") shows on the left of the chat. */
+  btwOpen: boolean;
+  /** Side conversations, keyed by the main agent's `${hostId}:${agentId}`. */
+  btwSessions: Record<string, BtwSession>;
+  /** Unsent side-chat text per main agent key. */
+  btwDrafts: Record<string, string>;
   panelTab: PanelTab;
   /** File whose diff replaces the conversation in the main pane. */
   diffPath: string | null;
@@ -112,6 +123,9 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
     history: [],
     panelOpen: false,
     terminalOpen: false,
+    btwOpen: false,
+    btwSessions: {},
+    btwDrafts: {},
     panelTab: "files",
     diffPath: null,
     filePath: null,
@@ -124,6 +138,30 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
   const set = store.setState;
   const actions = {
     setFocus: (focus: FocusArea) => set({ focus }),
+    /** Opens (or keeps open) the side chat and puts the cursor in it. */
+    openBtw: () => set({ btwOpen: true, focus: "btw" }),
+    /** Opens the side chat and puts the cursor in it; closing gives the focus back to the chat. */
+    toggleBtw: () =>
+      set((s) =>
+        s.btwOpen
+          ? { btwOpen: false, focus: s.focus === "btw" || s.focus === "composer" ? "main" : s.focus }
+          : { btwOpen: true, focus: "btw" },
+      ),
+    setBtwSession: (key: string, session: BtwSession | null) =>
+      set((s) => {
+        if (!session) {
+          if (!s.btwSessions[key]) return s;
+          const { [key]: _, ...btwSessions } = s.btwSessions;
+          return { btwSessions };
+        }
+        return { btwSessions: { ...s.btwSessions, [key]: session } };
+      }),
+    setBtwDraft: (key: string, text: string) =>
+      set((s) => {
+        if ((s.btwDrafts[key] ?? "") === text) return s;
+        const { [key]: _, ...rest } = s.btwDrafts;
+        return { btwDrafts: text ? { ...rest, [key]: text } : rest };
+      }),
     toggleTerminal: () => set((s) => ({
       terminalOpen: !s.terminalOpen,
       focus: s.terminalOpen ? (s.focus === "terminal" ? "main" : s.focus) : "terminal",
@@ -133,7 +171,12 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
       set((s) => {
         if (s.focus === "composer") return { focus: "main" };
         const rest: FocusArea[] = !s.panelOpen ? ["main"] : panelSide === "left" ? ["panel", "main"] : ["main", "panel"];
-        const order: FocusArea[] = [...(s.sidebarVisible ? (["sidebar"] as const) : []), ...rest, ...(s.terminalOpen ? (["terminal"] as const) : [])];
+        const order: FocusArea[] = [
+          ...(s.sidebarVisible ? (["sidebar"] as const) : []),
+          ...(s.btwOpen ? (["btw"] as const) : []),
+          ...rest,
+          ...(s.terminalOpen ? (["terminal"] as const) : []),
+        ];
         const i = Math.max(0, order.indexOf(s.focus));
         return { focus: order[(i + 1) % order.length] ?? "main" };
       }),

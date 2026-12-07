@@ -6,6 +6,7 @@ import type { RuntimeManager } from "../../paseo/runtime-manager";
 import { tabsKey, type UiStore } from "../../stores/ui";
 import type { SessionStore } from "../../stores/session";
 import { confirmDeleteAgent, selection } from "../../keyboard/commands";
+import { sendSideChat, sideChatKey } from "../btw/side-chat";
 import * as T from "../workspace/tabs-model";
 import { longestCommonPrefix } from "../../util/text";
 
@@ -65,29 +66,17 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "subagents", title: "Open this agent's subagents", when: (c) => !!active(c).agent, run: (c) => c.ui.actions.openModal({ kind: "subagents" }) },
   {
     name: "btw",
-    title: "Ask a side question",
-    hint: "/btw <question> · answered beside this conversation, not in it",
+    title: "Side chat: ask beside this conversation",
+    hint: "/btw [question] · opens the side chat on the left; follow-ups welcome",
     when: (c) => !!active(c).agent,
     run: async (c, args) => {
       const { hostId, agentId } = active(c);
       const question = (args ?? "").trim();
       if (!hostId || !agentId) return;
-      if (!question) return c.ui.actions.toast("Usage: /btw <question>", "error", 5000);
-      // Closed before the answer arrives: leave it closed.
-      const stillOpen = () => {
-        const m = c.ui.getState().modal;
-        return m?.kind === "btw" && m.question === question;
-      };
-      c.ui.actions.openModal({ kind: "btw", question, status: "asking" });
-      try {
-        const res = await c.runtimes.get(hostId)!.sideQuestion(agentId, question);
-        const answer = res.status === "timeout" ? "No answer before the timeout." : res.error ?? res.answer ?? "No answer.";
-        if (stillOpen()) c.ui.actions.openModal({ kind: "btw", question, status: "done", answer });
-      } catch (err) {
-        if (stillOpen()) {
-          c.ui.actions.openModal({ kind: "btw", question, status: "done", answer: `Could not ask: ${err instanceof Error ? err.message : String(err)}` });
-        }
-      }
+      c.ui.actions.openBtw();
+      if (!question) return;
+      c.ui.actions.setBtwDraft(sideChatKey(hostId, agentId), "");
+      await sendSideChat(c, { hostId, agentId, text: question });
     },
   },
   { name: "model", title: "Change this agent's model", run: (c) => c.ui.actions.openModal({ kind: "model" }) },

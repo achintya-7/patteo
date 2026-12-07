@@ -135,6 +135,24 @@ export const COMMANDS: Command[] = [
   { id: "composer.focusEnter", title: "Write a message", group: "Agent", keys: ["return"], hidden: true, when: (c) => hasAgent(c) && c.ui.getState().focus === "main", run: focusComposer },
 
   { id: "workspace.open", title: "Add folder…", group: "Workspace", keys: ["A"], run: (c) => c.ui.actions.openModal({ kind: "addFolder" }) },
+  { id: "btw.toggle", title: "Side chat (btw)", group: "Agent", keys: ["B"], inComposer: true,
+    when: hasAgent,
+    run: (c) => c.ui.actions.toggleBtw() },
+  { id: "btw.end", title: "End the side chat", group: "Agent", keys: [],
+    when: (c) => {
+      const { hostId, agentId } = selection(c);
+      return !!hostId && !!agentId && !!c.ui.getState().btwSessions[`${hostId}:${agentId}`];
+    },
+    run: async (c) => {
+      const { hostId, agentId } = selection(c);
+      if (!hostId || !agentId) return;
+      const key = `${hostId}:${agentId}`;
+      const session = c.ui.getState().btwSessions[key];
+      if (!session) return;
+      c.ui.actions.setBtwSession(key, null);
+      await c.runtimes.get(session.hostId)?.endSideChat(session.agentId).catch(() => {});
+      c.ui.actions.toast("Side chat ended", "success");
+    } },
   { id: "workspace.openIn", title: "Open workspace in…", group: "Workspace", keys: ["O"],
     when: (c) => !!selection(c).workspace,
     detail: (c) => selection(c).workspace?.project?.checkout?.currentBranch ?? undefined,
@@ -284,6 +302,7 @@ export const LOCAL_KEYS: { group: string; keys: string; title: string }[] = [
   { group: "Composer", keys: "⏎  ⌥⏎ / ^J", title: "Send · new line" },
   { group: "Composer", keys: "↑ ↓", title: "Earlier / later prompt (↑ in an empty box)" },
   { group: "Composer", keys: "@", title: "Reference a file: ↑↓ pick, tab / ⏎ complete" },
+  { group: "Side chat", keys: "B", title: "Show / hide; ask follow-ups there" },
   { group: "Composer", keys: "Esc", title: "Leave the composer" },
 ];
 
