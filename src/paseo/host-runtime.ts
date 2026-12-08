@@ -277,8 +277,8 @@ export class HostRuntime {
 
   // ── Agent actions ────────────────────────────────────────────────────────
 
-  send(agentId: string, text: string) {
-    return this.api.agents.ref(agentId).send(text);
+  send(agentId: string, text: string, options?: { images?: { data: string; mimeType: string }[] }) {
+    return this.api.agents.ref(agentId).send(text, options);
   }
 
   cancel(agentId: string) {

@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import * as T from "../ui/workspace/tabs-model";
 import { pushHistory } from "../ui/agent/history";
+import type { ClipboardImage } from "../util/clipboard-image";
 
 /** Where a new agent should run: a workspace that may not be selected (or even loaded) yet. */
 export interface AgentTarget {
@@ -83,6 +84,8 @@ export interface UiState {
   btwSessions: Record<string, BtwSession>;
   /** Unsent side-chat text per main agent key. */
   btwDrafts: Record<string, string>;
+  /** Images pasted into a message, per agent key; sent with the next message. */
+  images: Record<string, ClipboardImage[]>;
   panelTab: PanelTab;
   /** File whose diff replaces the conversation in the main pane. */
   diffPath: string | null;
@@ -126,6 +129,7 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
     btwOpen: false,
     btwSessions: {},
     btwDrafts: {},
+    images: {},
     panelTab: "files",
     diffPath: null,
     filePath: null,
@@ -155,6 +159,19 @@ export function createUiStore(initial: Partial<PersistedUi> = {}) {
           return { btwSessions };
         }
         return { btwSessions: { ...s.btwSessions, [key]: session } };
+      }),
+    /** Pasted screenshots wait here until the message goes out (at most 4). */
+    attachImage: (key: string, image: ClipboardImage) =>
+      set((s) => {
+        const list = s.images[key] ?? [];
+        if (list.length >= 4) return s;
+        return { images: { ...s.images, [key]: [...list, image] } };
+      }),
+    dropImages: (key: string) =>
+      set((s) => {
+        if (!s.images[key]) return s;
+        const { [key]: _, ...images } = s.images;
+        return { images };
       }),
     setBtwDraft: (key: string, text: string) =>
       set((s) => {

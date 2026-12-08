@@ -57,6 +57,24 @@ export function herdrEnv(env: Record<string, string | undefined> = process.env):
   return { paneId: env.HERDR_PANE_ID, bin: env.HERDR_BIN_PATH };
 }
 
+/**
+ * herdr keeps the right button for its own menu unless a pane asks for it
+ * (`herdr pane input <pane> --right-click pane`). patteo's sidebar menu is on the right
+ * button, so it claims the pane's clicks; PATTEO_HERDR_RIGHT_CLICK=0 leaves herdr's menu.
+ */
+export function herdrRightClickArgs(paneId: string): string[] {
+  return ["pane", "input", paneId, "--right-click", "pane"];
+}
+
+export function claimHerdrRightClicks(
+  env: HerdrEnv | null = herdrEnv(),
+  io: HerdrIo = realIo,
+  optOut: string | undefined = process.env.PATTEO_HERDR_RIGHT_CLICK,
+): void {
+  if (!env || optOut === "0") return;
+  void io.run(env.bin, herdrRightClickArgs(env.paneId)).catch(() => {});
+}
+
 export interface HerdrIo {
   /** Runs the herdr CLI in the background; failures are ignored by the caller. */
   run: (bin: string, args: string[]) => Promise<unknown>;

@@ -18,6 +18,8 @@ export const composerHandle = {
   clear: () => {},
   /** Inserts text at the cursor; used when a terminal sends ⌘V as a key instead of pasting. */
   insert: (_text: string) => {},
+  /** A screenshot on the clipboard, for the next message; false outside the composer. */
+  attachImage: (_image: { data: string; mimeType: string }) => false,
 };
 
 /** Used until the pane passes its own cap (half the body height). */
@@ -29,6 +31,7 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
   const focused = useUi((s) => s.focus === "composer" && !s.modal);
   const draftKey = `${hostId}:${agentId}`;
   const draftText = useUi((x) => x.drafts[draftKey] ?? "");
+  const images = useUi((x) => x.images[draftKey]);
   const slashList = visibleSlash({ ui, store, runtimes });
   const initial = useRef(ui.getState().drafts[draftKey] ?? "").current;
   const agent = useSession((s) => s.hosts[hostId]?.agents[agentId]);
@@ -101,6 +104,12 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
     ref.current?.insertText(text);
     sync();
   };
+  composerHandle.attachImage = (image: { data: string; mimeType: string }) => {
+    if (!ref.current) return false;
+    ui.actions.attachImage(draftKey, { data: image.data, mimeType: image.mimeType as "image/png" });
+    ui.actions.setFocus("composer");
+    return true;
+  };
 
   const clear = () => {
     ref.current?.setText("");
@@ -110,7 +119,21 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
   const send = async () => {
     const raw = ref.current?.plainText ?? "";
     const text = raw.trim();
-    if (!text || sending) return;
+    const attached = ui.getState().images[draftKey] ?? [];
+    // An image on its own is a message ("look at this"); a "/" line never is.
+    if ((!text && attached.length === 0) || sending) return;
+    if (!text && attached.length) {
+      setSending(true);
+      ui.actions.dropImages(draftKey);
+      try {
+        await runtimes.get(hostId)!.send(agentId, "", { images: attached });
+      } catch (err) {
+        ui.actions.toast(`Not sent: ${err instanceof Error ? err.message : String(err)}`, "error", 6000);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     // "/fork" and friends act locally; anything else is a prompt.
     if (text.startsWith("/")) {
       const list = visibleSlash({ ui, store, runtimes });
@@ -135,8 +158,10 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
     ui.actions.recordPrompt(text);
     walk.current = null;
     clear();
+    const withImages = attached.length ? { images: attached } : undefined;
+    if (attached.length) ui.actions.dropImages(draftKey);
     try {
-      await runtimes.get(hostId)!.send(agentId, text);
+      await runtimes.get(hostId)!.send(agentId, text, withImages);
     } catch (err) {
       ref.current?.setText(text);
       sync();
@@ -174,6 +199,12 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
 
   useKeyboard((k) => {
     if (!focused) return;
+    // ^D drops pasted screenshots; it means nothing else while writing.
+    if (k.ctrl && k.name === "d" && (ui.getState().images[draftKey]?.length ?? 0) > 0) {
+      k.preventDefault();
+      ui.actions.dropImages(draftKey);
+      return;
+    }
     // The mention menu owns the arrows, Tab and Enter while it is showing.
     if (mentionOpen) {
       if (k.name === "down" || (k.ctrl && k.name === "n")) {
@@ -188,7 +219,7 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
         k.preventDefault();
         return completeMention(matches[Math.min(pickRef.current, matches.length - 1)]);
       }
-      if (k.name === "escape") {
+    if (k.name === "escape") {
         k.preventDefault();
         return setMention(null); // dismiss the list, stay in the composer
       }
@@ -308,6 +339,11 @@ export function Composer({ hostId, agentId, width, maxLines = COMPOSER_MAX_LINES
         <text fg={t.subtle} wrapMode="none" paddingLeft={2}>{"  reading the workspace…"}</text>
       ) : null}
       {mentionOpen ? <MentionHints matches={matches} pick={pick} width={width} /> : null}
+      {images?.length ? (
+        <text fg={t.info} wrapMode="none" paddingLeft={2}>
+          {`  ${images.length === 1 ? "1 image" : `${images.length} images`} attached · ^D drop`}
+        </text>
+      ) : null}
       <SlashHints matches={slashMatchesNow} selected={slashName} width={width} />
       <box height={1} flexDirection="row" justifyContent="space-between" paddingLeft={1} paddingRight={1}>
         <text fg={t.accent} attributes={TextAttributes.BOLD} wrapMode="none">{left}</text>

@@ -86,6 +86,7 @@ bun run build                  # single binary: dist/patteo
 | `n` | start a new agent (provider, model, mode, first message) |
 | `i` | write to the agent (`Enter` sends, `Alt+Enter` adds a line, `Esc` leaves the box) |
 | `@` | reference a file in the message: type `@` and part of a path, `↑↓` picks, `Tab`/`Enter` completes |
+| `⌘V` / `Ctrl+V` | paste a screenshot into the message (the image is attached, not its words); `Ctrl+D` drops it |
 | `Up` | in an empty box, bring back an earlier prompt (`Up`/`Down` walk your history, which survives restarts) |
 | `m` or right-click | in the sidebar, a menu for the workspace: new agent, copy path, archive |
 | `O` | open this workspace in VS Code, Zed, Finder, or its branch/PR on GitHub |
@@ -127,8 +128,9 @@ The **Files** tab is the workspace's tree, listed by the daemon (so it works for
 - **Subagents**: run `/subagents` or choose **Subagents…** from Ctrl-K. Pick a child in the current workspace to open its live conversation. Press backtick to return to the previous tab.
 - **Terminal**: press F2 or choose **Toggle terminal** from Ctrl-K. It opens on the far right at half the chat pane’s width before opening, subject to minimum pane widths. Hide and reopen it without stopping the shell. Set `"terminalShell": "zsh"` in `config.json` to use another executable; otherwise the host chooses its default shell.
 - **Resize panes** by dragging the vertical dividers with the left mouse button. Sizes are remembered until Patteo exits.
-- **herdr**: run patteo in a [herdr](https://herdr.dev) pane and the pane shows up under Agents as `paseo`: working while any agent on any connected host runs, blocked while one waits for your answer or a permission, idle otherwise. Set `PATTEO_HERDR=0` to turn it off.
+- **herdr**: patteo asks herdr to send the pane's right-clicks to it (herdr's default is its own menu), so the sidebar's right-click menu works there too; `PATTEO_HERDR_RIGHT_CLICK=0` leaves herdr's menu. Run it in a [herdr](https://herdr.dev) pane and the pane shows up under Agents as `paseo`: working while any agent on any connected host runs, blocked while one waits for your answer or a permission, idle otherwise. Set `PATTEO_HERDR=0` to turn it off.
 - **Add a folder** (`A`) as a workspace, with shell-style `Tab` completion.
+- **New agent form**: `↑↓` move between Provider, Model and Mode, `←→` change, `Enter` opens the row's searchable list (or just type a letter to search), `Tab` reaches the message box.
 - **Open in…** (`O`, or the row's menu): VS Code, Zed, Finder, and the workspace's pull request or branch on GitHub. A remote daemon's folder is not on your machine, so only the GitHub link is offered there.
 - **Favourites**: `f` in the sidebar (or the row's menu) pins a workspace; pinned ones sort first with a `★`. It is the daemon's pin, so Paseo Desktop shows the same star.
 - **Hide a workspace**: `x` in the sidebar (or the row's menu) takes it out of the list, locally, without touching the daemon. The project header counts what is hidden (`+1h`); **Ctrl-K → Show hidden workspaces** lists them again, dimmed.

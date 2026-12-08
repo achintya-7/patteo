@@ -42,8 +42,11 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
   const [catalog, setCatalog] = useState<{ provider: string; models: ReturnType<typeof normalizeModels> } | null>(null);
   const [mi, setMi] = useState(0);
   const [modeIdx, setModeIdx] = useState(0);
-  const [field, setField] = useState<Field>("prompt");
+  // The rows hold the focus: the prompt traps the arrows in its text (typing a first
+  // message is one Tab away, and Enter still starts the agent from it).
+  const [field, setField] = useState<Field>("provider");
   const [picker, setPicker] = useState<Picker | null>(null);
+  const [pickerQuery, setPickerQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const promptRef = useRef<TextareaRenderable>(null);
@@ -125,6 +128,12 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
     setField(f);
   };
 
+  /** Opens a list row's searchable list, optionally with the letter that opened it. */
+  const openPicker = (which: Picker, query = "") => {
+    setPickerQuery(query);
+    setPicker(which);
+  };
+
   useKeyboard((k) => {
     if (busy || picker) return;
     if (k.name === "escape") return ui.actions.closeModal();
@@ -136,11 +145,17 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
       if (k.name === "down") return go(FIELDS[fi + 1]!);
       if (k.name === "left" || k.name === "h") return cycle(-1);
       if (k.name === "return" || k.name === "space") {
-        if (field === "provider" && providers?.length) return setPicker("provider");
-        if (field === "model" && models?.length) return setPicker("model");
+        if (field === "provider" && providers?.length) return openPicker("provider");
+        if (field === "model" && models?.length) return openPicker("model");
         if (k.name === "return" && field === "mode") return void submit();
       }
       if (k.name === "right" || k.name === "l" || k.name === "space") return cycle(1);
+    }
+    // Typing on a list row searches that list, like a desktop select.
+    const typed = k.sequence;
+    if (k.name !== "tab" && typed && typed.length === 1 && typed >= " " && !k.ctrl && !k.meta && !k.super) {
+      if (field === "provider" && providers?.length) return openPicker("provider", typed);
+      if (field === "model" && models?.length) return openPicker("model", typed);
     }
   });
 
@@ -157,7 +172,7 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
     mode: "⏎ starts the agent",
     prompt: "⏎ starts the agent · ⇧⏎ new line",
   };
-  const pickRow = (f: Field, label: string, value: string | null, extra?: string) => {
+  const pickRow = (f: Field, label: string, value: string | null, extra?: string, browsable = false) => {
     const on = field === f;
     return (
       <box height={1} flexShrink={0} backgroundColor={on ? t.element : undefined}>
@@ -170,7 +185,7 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
             <>
               <span fg={on ? t.accent : t.subtle}>{"‹ "}</span>
               <span fg={t.text} attributes={TextAttributes.BOLD}>{truncate(value, inner - 22)}</span>
-              <span fg={on ? t.accent : t.subtle}>{" ›"}</span>
+              <span fg={on ? t.accent : t.subtle}>{browsable ? " ›▾" : " ›"}</span>
               {extra ? <span fg={t.subtle}>{`  ${extra}`}</span> : null}
             </>
           )}
@@ -184,7 +199,7 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
       title={picker === "provider" ? "Provider for new agent" : picker === "model" ? `Model · ${provider?.label ?? ""}` : `New agent · ${truncate(where?.label ?? "", 30)}`}
       width={72}
       height={20}
-      footer={picker ? "↑↓ move · ⏎ select · esc back" : "tab fields · ←→ change · esc cancel"}
+      footer={picker ? "↑↓ move · ⏎ select · esc back" : "↑↓ rows · ←→ change · ⏎ browse · tab message · esc cancel"}
     >
       {picker ? (
         <SelectList
@@ -197,6 +212,7 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
           width={inner}
           height={Math.min(20, height - 2) - 2}
           placeholder={picker === "provider" ? "Search providers" : "Search models"}
+          initialQuery={pickerQuery}
           onCancel={() => setPicker(null)}
           onSelect={(item) => {
             const index = choices.findIndex((choice) => choice.id === item.id);
@@ -211,8 +227,8 @@ export function NewAgentModal({ target }: { target?: AgentTarget }) {
           <Skeleton rows={3} width={inner} />
         ) : (
           <>
-            {pickRow("provider", "Provider", provider?.label ?? "none available", providers ? `${pi + 1}/${providers.length}` : undefined)}
-            {pickRow("model", "Model", models === null ? null : models[mi] ? modelLabel(models[mi]!) : "default", models?.length ? `${mi + 1}/${models.length}` : undefined)}
+            {pickRow("provider", "Provider", provider?.label ?? "none available", providers ? `${pi + 1}/${providers.length}` : undefined, true)}
+            {pickRow("model", "Model", models === null ? null : models[mi] ? modelLabel(models[mi]!) : "default", models?.length ? `${mi + 1}/${models.length}` : undefined, true)}
             {pickRow("mode", "Mode", provider?.modes[modeIdx]?.label ?? "default")}
             <box height={1} />
             <text fg={field === "prompt" ? t.accent : t.muted} attributes={field === "prompt" ? TextAttributes.BOLD : TextAttributes.NONE}>{"First message (optional)"}</text>
