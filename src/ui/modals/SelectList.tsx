@@ -54,6 +54,8 @@ export function SelectList(props: {
   height: number;
   placeholder?: string;
   initialId?: string;
+  /** Starts filtered by this (type-to-search from the field that opens it). */
+  initialQuery?: string;
   filterable?: boolean;
   onSelect: (item: ListItem) => void;
   onCancel: () => void;
@@ -63,7 +65,7 @@ export function SelectList(props: {
   onKey?: (key: KeyLike, item: ListItem | undefined) => boolean;
 }) {
   const t = useTheme();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(props.initialQuery ?? "");
   const filterable = props.filterable !== false;
   const visible = useMemo(() => filterItems(props.items, filterable ? query : ""), [props.items, query, filterable]);
   const initial = Math.max(0, visible.findIndex((i) => i.id === props.initialId));

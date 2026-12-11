@@ -16,6 +16,7 @@ import { App } from "./ui/App";
 import { composerHandle } from "./ui/agent/Composer";
 import { setMotionFrozen } from "./ui/motion/clock";
 import { copyForUser, isPasteKey, readClipboard } from "./util/clipboard";
+import { readClipboardImage } from "./util/clipboard-image";
 import { watchSelection } from "./ui/clipboard-selection";
 
 export interface AppStateOptions {
@@ -68,10 +69,17 @@ export function AppRoot({ state, onQuit }: { state: AppContextValue; onQuit?: ()
       // "super"). Paste it ourselves, into the composer when that is where you are typing.
       if (isPasteKey(k) && state.ui.getState().focus === "composer" && !state.ui.getState().modal) {
         k.preventDefault();
-        void readClipboard().then((text) => {
+        void (async () => {
+          // A screenshot pastes as an attachment; text goes in at the cursor.
+          const image = await readClipboardImage();
+          if (image && composerHandle.attachImage(image)) {
+            state.ui.actions.toast("Screenshot attached", "success", 2000);
+            return;
+          }
+          const text = await readClipboard();
           if (text) composerHandle.insert(text);
           else state.ui.actions.toast("The clipboard is empty or not readable here", "info", 2000);
-        });
+        })();
         return;
       }
       if (dispatchGlobal(k)) k.preventDefault();

@@ -1034,8 +1034,11 @@ describe("a new agent in a folder that isn't in the sidebar", () => {
       const render = async () => { await Bun.sleep(20); await t.renderOnce(); };
       for (let i = 0; i < 4; i++) await render();
       expect(t.captureCharFrame()).toContain("brand-new");
+      // The rows hold the focus: Provider → Model → Mode → the message box.
+      for (let i = 0; i < 3; i++) t.mockInput.pressTab();
+      await render();
       for (const ch of "Review this folder") t.mockInput.pressKey(ch);
-      t.mockInput.pressTab(); // focus Provider
+      t.mockInput.pressTab(); // back to Provider
       await render();
       t.mockInput.pressEnter();
       await render();
@@ -1151,7 +1154,8 @@ describe("new-agent first-message focus", () => {
       await render();
       await render();
       expect(t.captureCharFrame()).toContain("Auto");
-      t.mockInput.pressTab({ shift: true }); // deliberately focus Mode
+      t.mockInput.pressTab(); // Provider → Model
+      t.mockInput.pressTab(); // Model → Mode
       await render();
       t.mockInput.pressArrow("right");
       await render();

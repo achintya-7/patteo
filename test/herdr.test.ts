@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { herdrEnv, startHerdrReporter, summarizeAgents, type HerdrIo } from "../src/integrations/herdr";
+import { claimHerdrRightClicks, herdrEnv, herdrRightClickArgs, startHerdrReporter, summarizeAgents, type HerdrIo } from "../src/integrations/herdr";
 import { createSessionStore } from "../src/stores/session";
 
 const agent = (id: string, extra: Record<string, unknown> = {}) => ({ id, status: "idle", archivedAt: null, pendingPermissions: [], ...extra }) as never;
@@ -130,4 +130,17 @@ describe("herdr reporter", () => {
     expect(r.calls.map(state)).toEqual(["working", "working"]);
     r.stop();
   });
+});
+
+test("in herdr, patteo asks for the pane's right-clicks; opt-out leaves herdr's menu", async () => {
+  const calls: string[][] = [];
+  const io: HerdrIo = { run: async (_b, args) => void calls.push(args), runSync: () => {}, now: () => 1 };
+  expect(herdrRightClickArgs("w1:p2")).toEqual(["pane", "input", "w1:p2", "--right-click", "pane"]);
+  claimHerdrRightClicks({ paneId: "w1:p2", bin: "herdr" }, io, undefined);
+  await Bun.sleep(1);
+  expect(calls).toEqual([["pane", "input", "w1:p2", "--right-click", "pane"]]);
+  claimHerdrRightClicks({ paneId: "w1:p2", bin: "herdr" }, io, "0");
+  claimHerdrRightClicks(null, io, undefined);
+  await Bun.sleep(1);
+  expect(calls).toHaveLength(1); // neither the opt-out nor life outside herdr calls herdr
 });
